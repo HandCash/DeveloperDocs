@@ -1,51 +1,63 @@
 ---
 title: Developer Dashboard
-description: 'Dashboard to manage organization, applications, billing and wallet'
+description: 'Manage organizations, applications, credentials, callback URLs, permissions, and Business Wallets'
 ---
 
+The [HandCash Developer Dashboard](https://dashboard.handcash.io) is the control plane for **HandCash Connect**, **Payment Requests**, **item creation**, and **Wallet API (WaaS)** — analogous to the **Stripe Dashboard** or **Auth0 Applications console**.
+
+<Note>
+**Building for the BRC Wallet (Beta)?** You do **not** need a Developer Dashboard app, `app-id`, or `app-secret`. The BRC Wallet identifies your app by its web origin (`Origin` / `originator` header). Start at **[BRC Wallet Overview](/brc-wallet/overview)** instead.
+</Note>
+
+## Credentials & Settings Reference
+
+| Dashboard Setting | Industry Equivalent | Where It Is Used | Keep Secret? |
+| --- | --- | --- | --- |
+| **`AppId` (`app-id`)** | OAuth `client_id` / Stripe publishable ID | Identifies your app in redirect URLs and HTTP headers | Public |
+| **`AppSecret` (`app-secret`)** | OAuth `client_secret` / Stripe `sk_live_...` | Server-side SDK calls, REST headers, Payment Request webhook check | **Yes — server only** |
+| **Authorization Success / Failed URLs** | OAuth 2.0 Redirect URIs | Where Connect returns users after consent or decline | Public (HTTPS in prod) |
+| **Permissions** | OAuth 2.0 Scopes | Capabilities requested on Connect consent (`PAY`, `USER_PUBLIC_PROFILE`, `ITEMS_READ`, etc.) | Public |
+| **Business wallet private key** | Stripe Treasury / payout account key | Signs `Connect.pay` and `/v3/itemCreationOrder` requests. `@handcash/sdk` names the `getAccountClient` argument `authToken`; pass the private key hex. | **Yes — server only** |
+| **Paymail Domain** | Custom email domain / ENS | Optional `alias@yourdomain.com` for Wallet API embedded wallets | Public DNS |
 
 ## Environment Setup Walkthrough
 
-Follow this step-by-step guide to set up your environment and get started with the Handcash Developer Dashboard.
+### 1. Sign Up and Create a Team
 
-### 1. Sign Up and Create a team
+1. Open [dashboard.handcash.io](https://dashboard.handcash.io) and sign in with your HandCash account.
+2. Click **Create Team**, enter your organization details, and invite teammates by email.
 
-Begin by signing up for a Handcash account. Once registered, create your team and invite team members to collaborate.
+### 2. Create an Application
 
-
-**Steps:**
-- Navigate to the [Sign Up](https://dashboard.handcash.io) page.
-- After logging in, click on "Create Team."
-- Enter your team details and invite team members via email.
-
-### 2. Create a New Application
-
-With your team set up, the next step is to create a new application within the dashboard.
-
-### 3. Navigate to Your Application
-
-Once your application is created, you can access its details and configure various settings.
+Create a new application inside your team. Use separate applications for **development/staging** and **production** so callback URLs, permissions, and Business Wallet funds stay isolated (just like Stripe test vs. live keys).
 
 ![Application](/images/newApp.png)
 
+### 3. Copy Your Credentials
 
-#### Credentials
-
-Access your `AppId` and `AppSecret` required to utilize Handcash services.
+Open your application to copy `AppId` and `AppSecret` into server-side environment variables (`HANDCASH_APP_ID`, `HANDCASH_APP_SECRET`):
 
 ![Credentials](/images/credentials.png)
 
-- **Important:** Keep your `AppSecret` secure and do not share it publicly.
+<Warning>
+Never commit `AppSecret` or Business Wallet tokens to version control, and never expose them in browser bundles or mobile clients. Rotate compromised credentials immediately in the dashboard.
+</Warning>
 
-#### Profile
+### 4. Configure Branding, Permissions, and Redirect URLs
 
-Edit and update the details of your application to ensure it aligns with your branding and requirements.
+- **Profile:** Set your app name, description, and icon — these are shown to users on Connect consent screens and Payment Request checkouts.
+- **Permissions:** Request only the minimum scopes your app needs (least privilege).
+- **Redirect URLs:** Register exact HTTPS URLs for production (`http://localhost` is permitted for local development).
 
----
+### 5. Enable Restricted Features (If Needed)
+
+Some capabilities require enablement on your App ID before production use:
+
+- **Wallet API (WaaS) / Account Creation (`createAccounts`)** — contact [sales@handcash.io](mailto:sales@handcash.io) to enable unlimited embedded wallet creation.
+- **Custom Paymail Domain** — configure `_bsvalias._tcp` SRV + DNSSEC and register the domain in the dashboard ([guide](/wallet-api/configure-paymail)).
 
 ## Need Help?
 
-If you encounter any issues or have questions, don't hesitate to reach out to our [Support Team](mailto:support@handcash.com).
-
----
-
+- General developer support: [support@handcash.io](mailto:support@handcash.io)
+- Enterprise / WaaS enablement: [sales@handcash.io](mailto:sales@handcash.io)
+- Community: [HandCash Discord](https://discord.handcash.io)

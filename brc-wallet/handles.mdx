@@ -1,0 +1,62 @@
+---
+title: Handles
+description: 'Read the $handle bound to this wallet, and ask the user to issue a handle certificate'
+---
+
+<Warning>
+**Beta — BRC wallet only.** A handle is a HandCash name. The portable identifier is still the identity key.
+</Warning>
+
+Today a claimed `$handle` is a BRC-169 certificate bound to the wallet identity key. The product treats that handle as a supply-1 issuer-accepted item (`iptnft`). The on-chain tip is not filed yet. Resolve a handle to an identity key through your own directory or the HandCash cloud API. Do not treat a display name as proof.
+
+## Read the handle this device claimed
+
+`getClaimedCloudHandle` is open to any connected app. Feature-detect it. A missing claim returns `null`. If the cloud registry no longer binds that handle to this identity key, the wallet clears the local claim and returns `null`. An offline registry leaves the last verified claim in place.
+
+```typescript
+const response = await fetch('http://127.0.0.1:3321/getClaimedCloudHandle', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', originator: location.host },
+  body: '{}',
+});
+const claimed = response.status === 404 ? null : await response.json();
+// claimed is null, or { handle, display, identityKey, claimedAt, certificate }
+```
+
+`display` is the fully qualified handle. `identityKey` is the account identity key, not a pairwise key.
+
+## Issue a handle
+
+Any connected app may call `issueHandle`. The wallet checks that it is signing with the named identity key, asks the user, and records a single-use grant that expires two minutes after approval. The approval names the handle and the key. It does not show a claim ticket.
+
+```typescript
+const issued = await fetch('http://127.0.0.1:3321/issueHandle', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', originator: location.host },
+  body: JSON.stringify({
+    handle: 'alice',
+    identityKey,
+  }),
+}).then((r) => r.json());
+// { handle, domain, display, identityKey, certificate }
+```
+
+| Result | Meaning |
+| --- | --- |
+| `400 HANDLE_ISSUE_INVALID` | Handle or identity key is malformed |
+| `403 HANDLE_ISSUE_WRONG_KEY` | This wallet is not signing with that identity key |
+| `403 HANDLE_ISSUE_REFUSED` | The user declined |
+| `409 HANDLE_ISSUE_TAKEN` | The handle is already bound |
+| `403 HANDLE_ISSUE_GRANT_EXPIRED` | The approval expired before the claim finished. Ask again. |
+| `403 HANDLE_ISSUE_GRANT_REVOKED` | The user revoked the approval |
+| `403 HANDLE_ISSUE_CHALLENGE_REJECTED` | HandCash rejected the claim challenge |
+| `409 HANDLE_ISSUE_GRANT_USED` | That approval was already used |
+| `502 HANDLE_ISSUE_FAILED` | The claim did not finish |
+
+`claimCloudHandle` and `clearClaimedCloudHandle` stay limited to HandCash-certified apps and HandCash hosts. Other origins receive `403 MIGRATION_ORIGIN_DENIED`.
+
+## Next steps
+
+- [Wallet identity proof](/brc-wallet/identity-proof)
+- [Permissions and scopes](/brc-wallet/permissions)
+- [Tokens](/brc-wallet/tokens)

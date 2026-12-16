@@ -1,170 +1,49 @@
 ---
-title: 'User Account Creation'
-description: 'Create user accounts on behalf of users with the v3 SDK'
+title: User Account Creation
+description: 'Create a HandCash cloud account for your app with the Connect REST API'
 ---
 
-## Suggested Prerequisites
+`@handcash/sdk` has no `Connect.createUserAccount`. Account creation is REST, and the app must have the `createAccounts` feature.
 
-- Business wallet credentials
-- Email verification system
-- User consent management
-- Secure key storage system
+For wallets your app provisions by email under `/v1/waas/*`, use [Wallet API](/wallet-api/create-user-account) instead.
 
-## Suggested Prompt
+## Compared to Auth0
 
-```text
-Read this documentation then integrate user account creation from the v3 SDK: https://docs.handcash.io/v3/connect/user-creation
+Auth0 creates a user with a Management API token. HandCash creates the account with your `app-id` and `app-secret`, after the user proves the email. The account is a HandCash cloud user for this app.
+
+## Request an email code
+
+```http
+POST https://cloud.handcash.io/v3/connect/account/requestEmailCode
+app-id: YOUR_APP_ID
+app-secret: YOUR_APP_SECRET
+content-type: application/json
+
+{ "email": "user@example.com" }
 ```
 
-## Create User Account
+Optional `customEmailParameters` is an object passed through to the email request. The response includes `requestId`.
 
-### Basic Account Creation
+## Create the account
 
-```typescript
-import { getInstance, Connect } from '@handcash/sdk';
+Generate a secp256k1 key pair for this user. Send the public key as hex.
 
-const sdk = getInstance({
-  appId: 'your-app-id',
-  appSecret: 'your-app-secret'
-});
+```http
+POST https://cloud.handcash.io/v3/connect/account/
+app-id: YOUR_APP_ID
+app-secret: YOUR_APP_SECRET
+content-type: application/json
 
-// Create user account with email verification
-const account = await Connect.createUserAccount({
-  client: sdk.client,
-  email: 'user@example.com',
-  handle: 'username',
-  displayName: 'User Display Name'
-});
-
-console.log('Account created:', account.userId);
-```
-
-### Account Creation with Custom Verification
-
-```typescript
-// Create account with custom verification email
-const account = await Connect.createUserAccount({
-  client: sdk.client,
-  email: 'user@example.com',
-  handle: 'username',
-  displayName: 'User Display Name',
-  customVerificationEmail: {
-    subject: 'Welcome to Our App!',
-    body: 'Please verify your account by clicking the link below...'
-  }
-});
-```
-
-## Verify Email Address
-
-### Send Verification Code
-
-```typescript
-// Send verification code to user's email
-const verification = await Connect.sendVerificationCode({
-  client: sdk.client,
-  email: 'user@example.com'
-});
-
-console.log('Verification code sent to:', verification.email);
-console.log('Request ID:', verification.requestId);
-```
-
-### Verify Code
-
-```typescript
-// Verify the code provided by user
-const verified = await Connect.verifyEmailCode({
-  client: sdk.client,
-  email: 'user@example.com',
-  verificationCode: '123456',
-  requestId: 'request-id-from-send-verification'
-});
-
-if (verified.success) {
-  console.log('Email verified successfully');
+{
+  "email": "user@example.com",
+  "alias": "username",
+  "accessPublicKey": "02…"
 }
 ```
 
-## Handle Management
+Store the private key on your server. Later Connect calls use `sdk.getAccountClient(privateKeyHex)`.
 
-### Check Handle Availability
+## Next steps
 
-```typescript
-// Check if handle is available
-const availability = await Connect.checkHandleAvailability({
-  client: sdk.client,
-  handle: 'desired-handle'
-});
-
-if (!availability.available) {
-  console.log('Handle is not available, try another one');
-}
-```
-
-## Complete User Creation Flow
-
-```typescript
-async function createCompleteUser(email: string, handle: string, displayName: string) {
-  try {
-    // 1. Check handle availability
-    const handleCheck = await Connect.checkHandleAvailability({
-      client: sdk.client,
-      handle: handle
-    });
-
-    if (!handleCheck.available) {
-      throw new Error('Handle not available');
-    }
-
-    // 2. Create user account
-    const account = await Connect.createUserAccount({
-      client: sdk.client,
-      email: email,
-      handle: handle,
-      displayName: displayName
-    });
-
-    console.log('Wallet created successfully');
-    console.log('User ID:', account.userId);
-    console.log('Handle:', account.handle);
-
-    // 3. Send verification email
-    const verification = await Connect.sendVerificationCode({
-      client: sdk.client,
-      email: email
-    });
-
-    return {
-      account,
-      verification
-    };
-  } catch (error) {
-    console.error('Error creating user:', error);
-    throw error;
-  }
-}
-```
-
-## Error Handling
-
-```typescript
-try {
-  const account = await Connect.createUserAccount({
-    client: sdk.client,
-    email: 'user@example.com',
-    handle: 'username',
-    displayName: 'User Name'
-  });
-} catch (error) {
-  if (error.message.includes('Handle already exists')) {
-    console.log('Handle is already taken');
-  } else if (error.message.includes('Invalid email')) {
-    console.log('Email format is invalid');
-  } else if (error.message.includes('Insufficient permissions')) {
-    console.log('App needs user creation permissions');
-  } else {
-    console.log('Unexpected error:', error.message);
-  }
-}
-```
+- [Authentication](/v3/connect/authentication)
+- [Wallet API account creation](/wallet-api/create-user-account)

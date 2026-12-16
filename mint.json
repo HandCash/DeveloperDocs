@@ -1,6 +1,6 @@
 {
   "$schema": "https://mintlify.com/schema.json",
-  "name": "Handcash Developer Documentation",
+  "name": "HandCash Developer Documentation",
   "logo": {
     "dark": "/logo/handcash_overDark.svg",
     "light": "/logo/handcash_overLight.svg"
@@ -18,7 +18,7 @@
   "topbarLinks": [
     {
       "name": "Support",
-      "url": "mailto:Support@handcash.io"
+      "url": "mailto:support@handcash.io"
     }
   ],
   "topbarCtaButton": {
@@ -54,9 +54,14 @@
         "brc-wallet/feature-map",
         "brc-wallet/interactions",
         "brc-wallet/payments",
+        "brc-wallet/multi-coin",
+        "brc-wallet/swaps",
         "brc-wallet/items",
         "brc-wallet/tokens",
+        "brc-wallet/handles",
         "brc-wallet/signing",
+        "brc-wallet/identity-proof",
+        "brc-wallet/fee-payer",
         "brc-wallet/permissions",
         "brc-wallet/local-bridge",
         "brc-wallet/examples"
@@ -87,7 +92,8 @@
       "group": "v3 / Items",
       "pages": [
         "v3/items/inventory",
-        "v3/items/creation"
+        "v3/items/creation",
+        "v3/items/transfers"
       ]
     },
     {
@@ -120,7 +126,10 @@
     {
       "group": "API / Payment Requests",
       "pages": [
-        "handcash-pay/manage-payment-request"
+        "handcash-pay/getting-started",
+        "handcash-pay/manage-payment-request",
+        "handcash-pay/create-payment-request",
+        "handcash-pay/webhooks"
       ]
     },
     {

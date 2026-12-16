@@ -21,7 +21,7 @@ Read this documentation then integrate user profiles from the v3 SDK: https://do
 import { getInstance, Connect } from '@handcash/sdk';
 
 const sdk = getInstance({ appId, appSecret });
-const client = sdk.getAccountClient(authToken);
+const client = sdk.getAccountClient(userPrivateKeyHex); // parameter name is authToken
 
 const { data: profile } = await Connect.getCurrentUserProfile({ client });
 console.log('User profile:', profile);
@@ -89,8 +89,8 @@ const hasProfilePermission = permissions.includes('USER_PUBLIC_PROFILE');
 ### User Dashboard
 
 ```typescript
-async function getUserDashboard(authToken: string) {
-  const client = sdk.getAccountClient(authToken);
+async function getUserDashboard(userPrivateKeyHex: string) {
+  const client = sdk.getAccountClient(userPrivateKeyHex);
   
   const [profile, balances, permissions] = await Promise.all([
     Connect.getCurrentUserProfile({ client }),

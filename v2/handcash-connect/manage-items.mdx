@@ -11,7 +11,7 @@ This documentation uses our older SDK (`@handcash/handcash-connect`), but the v3
 
 # Lock and Unlock Items
 
-Prevent items from being transferred by locking them, or unlock them to allow transfers again.
+Prevent items from being transferred by locking them, or unlock them to allow transfers again. The current routes are `POST /v3/wallet/items/lock/{origin}`, `POST /v3/wallet/items/unlock/{origin}`, and `GET /v3/wallet/items/locked`. `@handcash/sdk` does not wrap them.
 
 ## Prerequisites
 

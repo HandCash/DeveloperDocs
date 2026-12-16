@@ -7,9 +7,9 @@ description: 'Choose embedded wallets (WaaS) or Connect based on your users'
 |---|----------------|----------------------|
 | **User** | Your user (new or embedded) | Existing HandCash user |
 | **Onboarding** | Email → create account in your app | Redirect → authorize app |
-| **Wallet auth** | Sign with user **access private key** | `authToken` from redirect |
+| **Wallet auth** | Sign with the user **access private key** | Sign with the Connect private key. The redirect does not return a bearer token. |
 | **Base paths** | `/v1/waas/*` | `/v3/connect/*`, `/v3/wallet/*`, … |
-| **npm `@handcash/sdk`** | **Not included** | `Connect`, `Items`, `Users`, … |
+| **npm `@handcash/sdk`** | **Not included** | `Connect` only: profile, permissions, balances, pay, payment details, item inventory |
 
 ## Common mistake
 

@@ -9,58 +9,60 @@ description: Start building against the HandCash BRC wallet (beta) — Desktop /
 
 ## Prerequisites
 
-1. **HandCash Desktop** (or Mobile) installed and unlocked with a funded wallet.
-2. A web or native app that can reach the local BRC-100 bridge (Desktop) or a conforming wallet client.
+1. **HandCash Desktop** (Linux, macOS, Windows) or **HandCash Mobile (Android)** installed and unlocked with a funded wallet.
+2. A web or native app that can reach the local BRC-100 bridge (`http://127.0.0.1:3321`) or a conforming BRC-100 client (`@bsv/sdk` `WalletClient`).
 3. Familiarity with BRC-100 method names (`createAction`, `listOutputs`, `internalizeAction`, …) from [brc.dev/100](https://brc.dev/100).
 
 ## Choose the right HandCash surface
 
-| You need… | Use |
-|-----------|-----|
-| Existing HandCash **cloud** users authorize your app | [Connect](/v3/getting-started) |
-| Embedded wallets you create for **your** users (email) | [Wallet API (WaaS)](/wallet-api/getting-started) |
-| Talk to the user’s **self-custodial BRC wallet** on device | **This section (BRC wallet)** |
+| You need… | Closest equivalent | Use |
+| --- | --- | --- |
+| Existing HandCash **cloud** users authorize your server | OAuth 2.0 + Stripe Connect | [Connect (v3)](/v3/getting-started) |
+| Hosted checkout links & QR codes with webhooks | Stripe Checkout / Payment Links | [Payment Requests](/handcash-pay/manage-payment-request) |
+| Embedded wallets you create for **your** users by email | Privy / Turnkey / Dynamic | [Wallet API (WaaS)](/wallet-api/getting-started) |
+| Talk to the user's **self-custodial BRC wallet** on device | MetaMask / Phantom / EIP-1193 | **This section (BRC wallet)** |
 
-## First connection (Desktop)
+## First connection (Desktop & Android)
 
-On Desktop, HandCash runs a **local bridge** on loopback so apps can call BRC-100 methods with user permission:
+HandCash runs a **local bridge** on loopback so apps can call BRC-100 methods with explicit user permission:
 
-- Primary: `https://127.0.0.1:2121`
-- Fallback: `http://127.0.0.1:3321`
+| Shell | Preferred URL | Fallback / Notes |
+| --- | --- | --- |
+| **Desktop** | `http://127.0.0.1:3321` | Optional self-signed `https://127.0.0.1:2121` (prefer HTTP for reliability across browsers) |
+| **Mobile (Android)** | `http://127.0.0.1:3321` | HTTP only; in-app HandCash tab routes over WebView without leaving the wallet |
 
-See **[Local bridge](/brc-wallet/local-bridge)** for discovery, origins,
-permissions, structured errors, and TLS fallback.
+See **[Local bridge](/brc-wallet/local-bridge)** for discovery, origins, Mobile tab vs. Chrome behavior, structured errors, and deadlines.
 
-Typical first call after the user has unlocked the wallet and approved your origin:
+Typical first flow after the user unlocks HandCash:
 
-1. Discover the bridge with `POST /getVersion`.
-2. Check `isAuthenticated`; call `waitForAuthentication` when needed.
-3. Call wallet methods (e.g. balance via `getBalance`, payments via `createAction`).
+1. Discover the bridge with `POST /getVersion` (or instantiate `new WalletClient('auto')` from `@bsv/sdk`).
+2. Check `isAuthenticated` (silent, never prompts); call `waitForAuthentication` on a user click.
+3. Call wallet methods — e.g. `getBalance` for balance (the user approves the read), `createAction` for BSV payments, `listAssetProfiles` for multi-coin support, or the [BRC-138 identity proof](/brc-wallet/identity-proof) to authenticate a backend session.
 
-Exact JSON shapes follow BRC-100; HandCash’s permission UI gates origins and method scopes.
-
-You can also open [App Lab](https://brc-cloud.bcryderman.workers.dev/app-lab) with Desktop unlocked and run each method from the browser.
+You can also open [App Lab](https://brc-cloud.bcryderman.workers.dev/app-lab) with Desktop or Android unlocked and run each method live from the browser.
 
 ## Choose an interaction
 
 | You want to… | Page |
-|--------------|------|
+| --- | --- |
 | See the path to ship, and how each Connect feature maps | [Feature map](/brc-wallet/feature-map) · [feature-map.md](https://docs.handcash.io/brc-wallet/feature-map.md) |
 | Connect, read balance, send BSV, stage or sign, receive, list history | [Payments and actions](/brc-wallet/payments) |
-| Read inventory, mint, transfer, or receive 1Sat items | [Collectables](/brc-wallet/items) |
-| Issue, mint, send, or read BNT tokens | [Tokens](/brc-wallet/tokens) |
-| Derive keys, sign, encrypt, or handle certificates | [Signing and encryption](/brc-wallet/signing) |
-| Understand prompts, grants, scoped baskets, and error codes | [Permissions and scopes](/brc-wallet/permissions) |
+| Accept or send LTC, BCH, BTC, DOGE, or Circle Arc USD | [Multi-coin and Arc USD](/brc-wallet/multi-coin) |
+| Read inventory, mint, transfer, verify, or receive 1Sat items | [Collectables](/brc-wallet/items) |
+| Issue, mint, send, or read BNT or IPT | [Tokens](/brc-wallet/tokens) |
+| Read or issue a handle | [Handles](/brc-wallet/handles) |
+| Understand swaps and app-sponsored fees | [Swaps](/brc-wallet/swaps), [App-sponsored fees](/brc-wallet/fee-payer) |
+| Sign in users (BRC-138), derive keys, sign, encrypt, or handle certificates | [Signing and encryption](/brc-wallet/signing) |
+| Understand prompts, auto-pay, scoped baskets, and error codes | [Permissions and scopes](/brc-wallet/permissions) |
 | See every method and its permission level | [Wallet interactions](/brc-wallet/interactions) |
 
 <Note>
-Mobile uses the same wallet core, but the loopback HTTP URLs on this page are a
-Desktop transport. Mobile app/deep-link transport is not yet a public contract.
+**Mobile support:** Android supports both HandCash's built-in web tab (recommended, zero app-switching) and external Chrome over `http://127.0.0.1:3321`. iOS does not yet expose a loopback route because iOS suspends backgrounded apps within seconds.
 </Note>
 
 ## Next
 
 - **[Payments and actions](/brc-wallet/payments)** — the first calls most apps make
+- **[Multi-coin and Arc USD](/brc-wallet/multi-coin)** — feature-detect and pay in non-BSV coins
 - **[Wallet interactions](/brc-wallet/interactions)** — complete capability and permission map
-- **[Local bridge](/brc-wallet/local-bridge)** — ports, origins, and connecting from a web app
-- **[Overview](/brc-wallet/overview)** — how this section relates to Connect and WaaS
+- **[Local bridge](/brc-wallet/local-bridge)** — ports, origins, Mobile tabs, and connecting from a web app

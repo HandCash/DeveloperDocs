@@ -1,246 +1,52 @@
 ---
-title: Webhooks
-description: 'Handle real-time payment notifications with webhooks'
+title: Payment Request Webhooks
+description: 'Receive a POST when a HandCash payment request is paid'
 ---
 
-## Setup Webhooks
+HandCash does not expose a webhook-registration SDK. When you [create a payment request](/handcash-pay/manage-payment-request), set `notifications.webhook.webhookUrl`. After a payment settles, HandCash POSTs JSON to that URL.
 
-Configure webhooks to receive real-time notifications when payment requests are paid, cancelled, or expire.
+## Payload
 
-```typescript
-import { getInstance } from '@handcash/sdk';
-
-const sdk = getInstance({
-  appId: 'your-app-id',
-  appSecret: 'your-app-secret'
-});
-
-// Register webhook endpoint
-const webhook = await sdk.createWebhook({
-  url: 'https://yoursite.com/webhooks/payments',
-  events: ['payment.paid', 'payment.cancelled', 'payment.expired'],
-  secret: 'your-webhook-secret'
-});
-
-console.log('Webhook created:', webhook.id);
+```json
+{
+  "appSecret": "YOUR_APP_SECRET",
+  "paymentRequestId": "665f0c2e4b1a2c0012abcdef",
+  "paymentMethod": "onChain",
+  "transactionId": "…",
+  "customParameters": { "orderId": "123" },
+  "userData": { "paymail": "alice@handcash.io", "email": "alice@example.com" }
+}
 ```
 
-## Webhook Endpoint
+| Field | Meaning |
+| --- | --- |
+| `appSecret` | Your app secret. Compare it to the secret you stored. Reject the request when it does not match. There is no HMAC header. |
+| `paymentRequestId` | The payment request `id` returned at creation |
+| `paymentMethod` | How the payer paid, as recorded by HandCash |
+| `transactionId` | The settling payment id |
+| `customParameters` | `notifications.webhook.customParameters` from the payment request |
+| `userData` | The fields you listed in `requestedUserData` |
 
-Create a webhook endpoint to receive payment notifications:
+Return any 2xx status. A non-2xx response, or no response, is a failure. The first failure schedules a retry after 0 minutes. Each later failure waits `2^n - 1` minutes, where `n` is the number of failures already recorded. Retries stop after 16 failures. Treat delivery as at-least-once: if you already fulfilled `paymentRequestId`, return 200 and do not fulfill again.
 
-```typescript
-import express from 'express';
-import crypto from 'crypto';
+## Verify before you fulfill
 
-const app = express();
-
-// Middleware to verify webhook signature
-const verifyWebhookSignature = (req, res, next) => {
-  const signature = req.headers['x-handcash-signature'];
-  const payload = JSON.stringify(req.body);
-  const secret = process.env.WEBHOOK_SECRET;
-  
-  const expectedSignature = crypto
-    .createHmac('sha256', secret)
-    .update(payload)
-    .digest('hex');
-  
-  if (signature !== expectedSignature) {
-    return res.status(401).send('Invalid signature');
+```javascript
+app.post('/payment-webhook', express.json(), (req, res) => {
+  const payload = req.body;
+  if (payload.appSecret !== process.env.HANDCASH_APP_SECRET) {
+    return res.sendStatus(401);
   }
-  
-  next();
-};
-
-app.use(express.json());
-app.use(verifyWebhookSignature);
-
-app.post('/webhooks/payments', (req, res) => {
-  const { event, data } = req.body;
-  
-  switch (event) {
-    case 'payment.paid':
-      handlePaymentPaid(data);
-      break;
-    case 'payment.cancelled':
-      handlePaymentCancelled(data);
-      break;
-    case 'payment.expired':
-      handlePaymentExpired(data);
-      break;
-    default:
-      console.log('Unknown event:', event);
-  }
-  
-  res.status(200).send('OK');
+  fulfillOrder(payload.customParameters.orderId, payload.paymentRequestId, payload.transactionId);
+  res.sendStatus(200);
 });
 ```
 
-## Handle Payment Events
+## Compared to Stripe
 
-```typescript
-// Handle successful payment
-async function handlePaymentPaid(paymentData) {
-  console.log('Payment completed:', paymentData.paymentRequestId);
-  console.log('Amount:', paymentData.amount);
-  console.log('Currency:', paymentData.currency);
-  console.log('Transaction ID:', paymentData.transactionId);
-  console.log('Paid at:', paymentData.paidAt);
-  
-  // Update your database
-  await updateOrderStatus(paymentData.paymentRequestId, 'paid');
-  
-  // Send confirmation email
-  await sendPaymentConfirmation(paymentData);
-  
-  // Fulfill order
-  await fulfillOrder(paymentData.paymentRequestId);
-}
+Stripe signs each webhook with an HMAC and a timestamp. HandCash payment-request webhooks send your app secret in the JSON body and do not sign the raw body. Check `appSecret`, then confirm `paymentRequestId` against a payment request you created.
 
-// Handle cancelled payment
-async function handlePaymentCancelled(paymentData) {
-  console.log('Payment cancelled:', paymentData.paymentRequestId);
-  
-  // Update order status
-  await updateOrderStatus(paymentData.paymentRequestId, 'cancelled');
-  
-  // Restore inventory
-  await restoreInventory(paymentData.paymentRequestId);
-}
+## Next steps
 
-// Handle expired payment
-async function handlePaymentExpired(paymentData) {
-  console.log('Payment expired:', paymentData.paymentRequestId);
-  
-  // Update order status
-  await updateOrderStatus(paymentData.paymentRequestId, 'expired');
-  
-  // Clean up expired order
-  await cleanupExpiredOrder(paymentData.paymentRequestId);
-}
-```
-
-## Webhook Payload Structure
-
-```typescript
-// Payment Paid Event
-{
-  "event": "payment.paid",
-  "data": {
-    "paymentRequestId": "pr_123456789",
-    "amount": 25.00,
-    "currency": "USD",
-    "transactionId": "tx_abcdef123456",
-    "paidAt": "2024-01-15T10:45:00Z",
-    "payer": {
-      "handle": "user123",
-      "displayName": "John Doe"
-    },
-    "metadata": {
-      "orderId": "ORDER-12345",
-      "customerId": "CUST-67890"
-    }
-  },
-  "timestamp": "2024-01-15T10:45:00Z"
-}
-
-// Payment Cancelled Event
-{
-  "event": "payment.cancelled",
-  "data": {
-    "paymentRequestId": "pr_123456789",
-    "cancelledAt": "2024-01-15T10:30:00Z",
-    "reason": "user_cancelled"
-  },
-  "timestamp": "2024-01-15T10:30:00Z"
-}
-
-// Payment Expired Event
-{
-  "event": "payment.expired",
-  "data": {
-    "paymentRequestId": "pr_123456789",
-    "expiredAt": "2024-01-15T11:00:00Z"
-  },
-  "timestamp": "2024-01-15T11:00:00Z"
-}
-```
-
-## Webhook Security
-
-```typescript
-// Verify webhook signature
-function verifyWebhookSignature(payload, signature, secret) {
-  const expectedSignature = crypto
-    .createHmac('sha256', secret)
-    .update(payload)
-    .digest('hex');
-  
-  return crypto.timingSafeEqual(
-    Buffer.from(signature, 'hex'),
-    Buffer.from(expectedSignature, 'hex')
-  );
-}
-
-// Rate limiting
-const rateLimit = require('express-rate-limit');
-
-const webhookLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // limit each IP to 100 requests per windowMs
-  message: 'Too many webhook requests'
-});
-
-app.use('/webhooks', webhookLimiter);
-```
-
-## Webhook Management
-
-```typescript
-// List webhooks
-const webhooks = await sdk.getWebhooks();
-console.log('Active webhooks:', webhooks);
-
-// Update webhook
-const updatedWebhook = await sdk.updateWebhook({
-  webhookId: 'webhook_123',
-  url: 'https://yoursite.com/new-webhook-endpoint',
-  events: ['payment.paid', 'payment.cancelled']
-});
-
-// Delete webhook
-await sdk.deleteWebhook({
-  webhookId: 'webhook_123'
-});
-```
-
-## Testing Webhooks
-
-```typescript
-// Test webhook endpoint locally
-const testWebhook = async () => {
-  const testPayload = {
-    event: 'payment.paid',
-    data: {
-      paymentRequestId: 'test_pr_123',
-      amount: 10.00,
-      currency: 'USD',
-      transactionId: 'test_tx_456',
-      paidAt: new Date().toISOString()
-    },
-    timestamp: new Date().toISOString()
-  };
-  
-  const response = await fetch('http://localhost:3000/webhooks/payments', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Handcash-Signature': generateTestSignature(testPayload)
-    },
-    body: JSON.stringify(testPayload)
-  });
-  
-  console.log('Test webhook response:', response.status);
-};
-```
+- [Payment Requests](/handcash-pay/manage-payment-request)
+- [Get Started with Payment Requests](/handcash-pay/getting-started)

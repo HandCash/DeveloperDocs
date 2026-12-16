@@ -1,45 +1,31 @@
 ---
-title: 'Configure Custom Verification Email (Optional)'
+title: Custom verification email
+description: 'Pass template parameters when Wallet API requests an email code'
 ---
 
-You can enhance your user experience by customizing the verification email template. This guide explains how to implement a custom email template for the sign-up process.
+`POST /v1/waas/account/requestEmailCode` accepts an optional `customEmailParameters` object. HandCash merges that object into the email request. The app secret stays on your server.
 
-## Implementation
+```http
+POST https://cloud.handcash.io/v1/waas/account/requestEmailCode
+app-id: YOUR_APP_ID
+app-secret: YOUR_APP_SECRET
+content-type: application/json
 
-To use a custom email template, pass an options object as the second argument to the `requestSignUpEmailCode` function. This object should contain an `html` property with your custom HTML string.
-
-### Key Points:
-
-1. Pass `{ html: string }` as the second argument to `requestSignUpEmailCode`.
-2. In your HTML string, use the literal `{code}` where you want the verification code to appear.
-3. The verification server will automatically replace `{code}` with the actual verification code.
-
-## Example
-
-Here's an example of how to implement a custom verification email:
-
-```javascript
-const customHtml = `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Welcome to My Application</title>
-  <style>
-    body { font-family: Arial, sans-serif; }
-    .code { font-size: 24px; font-weight: bold; }
-  </style>
-</head>
-<body>
-  <h1>Welcome to My Application!</h1>
-  <p>Your verification code is: <span class="code">{code}</span></p>
-  <p>Enter this code to complete your registration. It will expire in 15 minutes.</p>
-</body>
-</html>
-`;
-
-export async function requestSignUpEmailCode(email: string, html: string) {
-    return walletService.requestSignUpEmailCode(email, { html });
+{
+  "email": "user@example.com",
+  "customEmailParameters": {
+    "productName": "Pro plan"
+  }
 }
 ```
+
+HandCash also sets `templateId`, `senderName`, `appIconUrl`, `appName`, and `handcashAppLink` from the app. Those values overwrite the same keys if you send them.
+
+The API does not accept a raw HTML body or a `{code}` placeholder. The verification code is inserted by the email service.
+
+The same `customEmailParameters` field works on `POST /v3/connect/account/requestEmailCode`.
+
+## Next steps
+
+- [Create a new wallet](/wallet-api/create-user-account)
+- [Wallet API getting started](/wallet-api/getting-started)

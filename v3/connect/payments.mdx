@@ -23,7 +23,7 @@ Read this documentation then integrate payments from the v3 SDK: https://docs.ha
 import { getInstance, Connect } from '@handcash/sdk';
 
 const sdk = getInstance({ appId, appSecret });
-const client = sdk.getAccountClient(authToken);
+const client = sdk.getAccountClient(userPrivateKeyHex); // parameter name is authToken
 
 const { data, error } = await Connect.pay({
   client,

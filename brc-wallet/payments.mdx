@@ -1,11 +1,25 @@
 ---
 title: Payments and actions
-description: 'Connect to the BRC wallet, read balance, send BSV, stage transactions, and receive payments'
+description: 'Connect to the BRC wallet, read balance, send BSV, stage transactions, handle rapid retries, and receive payments'
 ---
 
 <Warning>
-**Beta — BRC wallet only.** Desktop / Mobile over [BRC-100](https://brc.dev/100), not Connect or Wallet API.
+**Beta — BRC wallet only.** Desktop / Mobile (Android) over [BRC-100](https://brc.dev/100), not Connect or Wallet API.
 </Warning>
+
+## How BRC-100 payments differ from EVM or Stripe
+
+| Aspect | Stripe PaymentIntents | MetaMask (`eth_sendTransaction`) | HandCash BRC-100 (`createAction`) |
+| --- | --- | --- | --- |
+| **Unit** | Fiat minor units (cents) | Wei (10^-18 ETH) | **Satoshis** (1 BSV = 100,000,000 sats) |
+| **Coin selection & gas** | Card rails | Account nonce + gas estimation | Wallet selects UTXOs, computes fee, signs, and broadcasts |
+| **Recipient proofs** | Webhook from Stripe | Recipient polls RPC / indexer | Payer hands recipient self-verifying **Atomic BEEF** via `internalizeAction` |
+| **Contract spends** | N/A | ABI calldata | Two-step **stage (`createAction`) → unlock (`signAction`)** |
+| **Silent recurring pay** | Saved PaymentMethod | ERC-20 `approve()` / session key | User **Auto-pay** + BRC-73 `spendingAuthorization` cap |
+
+<Tip>
+Need **LTC, BCH, BTC, DOGE, or Circle Arc USD** in addition to BSV? See **[Multi-coin and Arc USD](/brc-wallet/multi-coin)** — all six share the same per-origin fiat Auto-pay budget.
+</Tip>
 
 ## Setup
 
@@ -16,11 +30,11 @@ npm install @bsv/sdk
 ```typescript
 import { WalletClient } from '@bsv/sdk';
 
-// Finds the user's local wallet, including the HandCash Desktop bridge.
+// Discovers the user's local wallet, including the HandCash Desktop / Android bridge.
 const wallet = new WalletClient('auto');
 ```
 
-Every call carries your origin so the wallet can show the user who is asking. See [Local bridge](/brc-wallet/local-bridge) to call the same methods over plain HTTP.
+Every call carries your origin so the wallet can show the user who is asking. See [Local bridge](/brc-wallet/local-bridge) to call the same methods over plain HTTP (`http://127.0.0.1:3321`).
 
 ## Connect
 
@@ -33,33 +47,30 @@ if (!authenticated) {
 }
 ```
 
-`isAuthenticated` never prompts, so use it to decide whether to show a connect button.
+`isAuthenticated` never prompts, so call it on page load to decide whether to render a **Connect HandCash** button. Connecting also grants default auto-accept for incoming plain BSV (`internalizeAction`) and lets the user enable Auto-pay directly on the Connect sheet.
 
 ## Read balance
 
-`getBalance` is a HandCash convenience method:
+`getBalance` is a HandCash method. Feature-detect it against `404`. A third-party app must ask, and the user approves the balance read. A denial returns `403 BALANCE_READ_DENIED`.
 
 ```typescript
 const response = await fetch('http://127.0.0.1:3321/getBalance', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', originator: location.host },
-  body: '{}'
+  body: '{}',
 });
 
+if (response.status === 403) {
+  // The user declined the balance read.
+}
 const { satoshis } = await response.json();
 ```
 
-For a portable version, total the funding outputs the wallet holds:
-
-```typescript
-const funding = await wallet.listOutputs({ basket: 'default', limit: 1000 });
-
-const satoshis = funding.outputs.reduce((total, output) => total + output.satoshis, 0);
-```
+Do not treat `listOutputs({ basket: 'default' })` as the portable balance. On the TypeScript bridge, a third-party read of `default`, `change`, `admin`, or `specOp` returns `403 BASKET_ACCESS_DENIED`. Custom baskets are namespaced to your origin. Use `getBalance` after the user approves it.
 
 ## Send a payment
 
-Build the recipient locking script with your Bitcoin SV library, then let the wallet fund, sign, and broadcast:
+Build the recipient locking script with `@bsv/sdk`, then let the wallet fund, sign, and broadcast:
 
 ```typescript
 import { P2PKH, WalletClient } from '@bsv/sdk';
@@ -73,17 +84,17 @@ const { txid } = await wallet.createAction({
     {
       lockingScript: new P2PKH().lock(recipientAddress).toHex(),
       satoshis: 25_000,
-      outputDescription: 'Coffee order'
-    }
-  ]
+      outputDescription: 'Coffee order',
+    },
+  ],
 });
 ```
 
-The user sees your `description`, the amount, and your app name. Keep descriptions specific — they are what the user is agreeing to.
+The user sees your `description`, the amount, and your app host verbatim. Keep descriptions specific — they are what the user approves. When paying another HandCash / BRC identity instead of a static address, derive a one-time locking script with [BRC-29](https://brc.dev/29) so the recipient's wallet keeps clean history and spendable state.
 
 ## Stage and sign an action
 
-Use two steps when your app supplies its own unlocking script, such as spending an application contract:
+Use two steps when your app supplies its own unlocking script (for example, spending an application covenant or multi-party contract):
 
 ```typescript
 const staged = await wallet.createAction({
@@ -92,17 +103,17 @@ const staged = await wallet.createAction({
     {
       outpoint: contractOutpoint,
       inputDescription: 'Game contract',
-      unlockingScriptLength: 108
-    }
+      unlockingScriptLength: 108,
+    },
   ],
   outputs: [
     {
       lockingScript: nextContractLockingScript,
       satoshis: 5_000,
-      outputDescription: 'Next contract state'
-    }
+      outputDescription: 'Next contract state',
+    },
   ],
-  options: { signAndProcess: false }
+  options: { signAndProcess: false },
 });
 
 const { reference } = staged.signableTransaction!;
@@ -110,12 +121,12 @@ const { reference } = staged.signableTransaction!;
 const { txid } = await wallet.signAction({
   reference,
   spends: {
-    0: { unlockingScript: contractUnlockingScript }
-  }
+    0: { unlockingScript: contractUnlockingScript },
+  },
 });
 ```
 
-Any input with `unlockingScriptLength` instead of `unlockingScript` produces a `signableTransaction` you must finish with `signAction`. The wallet never invents your contract's unlock.
+Any input with `unlockingScriptLength` instead of `unlockingScript` returns a `signableTransaction` that you must finish with `signAction`. The wallet never invents your contract's unlock, and Auto-pay never covers `signAction`.
 
 ### Abort a staged action
 
@@ -123,11 +134,11 @@ Any input with `unlockingScriptLength` instead of `unlockingScript` produces a `
 await wallet.abortAction({ reference });
 ```
 
-Abort or sign — never abort and then build a second transaction spending the same input.
+Either sign or abort — never abort and build a second transaction spending the same input in parallel.
 
 ## Receive a payment
 
-When another party hands your app a transaction in Atomic BEEF format:
+When another party or your backend hands your app a transaction in Atomic BEEF format:
 
 ```typescript
 const { accepted } = await wallet.internalizeAction({
@@ -141,14 +152,14 @@ const { accepted } = await wallet.internalizeAction({
       paymentRemittance: {
         derivationPrefix,
         derivationSuffix,
-        senderIdentityKey
-      }
-    }
-  ]
+        senderIdentityKey,
+      },
+    },
+  ],
 });
 ```
 
-The wallet validates the transaction before it accepts it. Do not mark a delivery complete until this call succeeds.
+The wallet validates the transaction locally before accepting it and immediately promotes the received output so it is spendable. Do not mark a delivery complete until `accepted` is `true`.
 
 ## List history
 
@@ -159,30 +170,45 @@ const history = await wallet.listActions({
   includeLabels: true,
   includeOutputs: true,
   limit: 25,
-  offset: 0
+  offset: 0,
 });
 
 console.log(`${history.totalActions} matching actions`);
 ```
 
-Labels are how you find your own transactions later, so label every action your app creates.
+Labels are how you locate and reconcile your own transactions later, so label every action your app creates.
 
-## Error handling
+## Rapid payments and error handling
+
+After each `createAction`, HandCash seals spent inputs and promotes unspent change so back-to-back payments (such as rapid game bets or micro-tips) can chain immediately. If a second payment arrives while change is still being promoted, the wallet returns `CHANGE_CHAINING_REQUIRED` — retry after a short backoff:
 
 ```typescript
-try {
-  await wallet.createAction(action);
-} catch (error) {
-  // WALLET_LOCKED, NOT_AUTHENTICATED, PERMISSION_DENIED, ACTION_DENIED,
-  // INSUFFICIENT_FUNDS, OFFLINE_PAYMENTS_DISABLED
-  console.error(error);
+async function sendWithRetry(action: Parameters<WalletClient['createAction']>[0]) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await wallet.createAction(action);
+    } catch (error: any) {
+      if (error?.code === 'CHANGE_CHAINING_REQUIRED' && attempt < 2) {
+        await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+        continue;
+      }
+      // Other codes: WALLET_LOCKED, NOT_AUTHENTICATED, PERMISSION_DENIED, ACTION_DENIED,
+      // INSUFFICIENT_FUNDS, DOUBLE_SPENT, OFFLINE_PAYMENTS_DISABLED, WALLET_BRIDGE_PENDING
+      throw error;
+    }
+  }
 }
 ```
 
-A timeout is not a failure — the wallet may finish an action after your request drops. Check `listActions` by label before retrying a payment. Every code, with its HTTP status, is listed in [Permissions and scopes](/brc-wallet/permissions#errors).
+<Warning>
+A transport timeout (`WALLET_BRIDGE_PENDING`) is **not** a guaranteed failure — the wallet may finish broadcasting after your request drops. Always reconcile with `listActions` by label before retrying a mutating payment.
+</Warning>
+
+Every error code and HTTP status is listed in [Permissions and scopes](/brc-wallet/permissions#errors).
 
 ## Next steps
 
+- [Multi-coin and Arc USD](/brc-wallet/multi-coin)
 - [Collectables](/brc-wallet/items)
 - [Tokens](/brc-wallet/tokens)
 - [Signing and encryption](/brc-wallet/signing)

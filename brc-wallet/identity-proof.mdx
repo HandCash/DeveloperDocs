@@ -1,0 +1,133 @@
+---
+title: Wallet identity proof
+description: 'Sign in a backend with a BRC-138 wallet-to-app identity proof. Closest industry equivalent: Sign-In with Ethereum (SIWE, EIP-4361).'
+---
+
+<Warning>
+**Beta — BRC wallet only.** This proof uses ordinary BRC-100 methods. There is no HandCash-specific sign-in method.
+</Warning>
+
+A backend learns that this wallet controls a key by asking the wallet to sign a challenge the backend issued. The wallet shows the `purpose` string. The signature is BRC-3 over the canonical challenge bytes.
+
+## Compared to SIWE
+
+| | SIWE (EIP-4361) | HandCash wallet identity proof |
+| --- | --- | --- |
+| What the user signs | A text message naming the domain, nonce, and URI | Canonical JSON naming the origin, nonce, expiry, and purpose |
+| Which key signs | The account address | An app-scoped key: `protocolID` `[2, 'wallet identity proof']`, `keyID` `identity-proof:<origin>`, `counterparty` `anyone` |
+| What the server stores | The nonce, then consumes it | `(origin, nonce, issuedAt, expiresAt, purpose)`, then consumes the nonce in the same write that opens the session |
+| Cross-app identifier | The same address on every site | The derived key is stable for this origin. It is not the wallet identity key. |
+
+## Recipe
+
+The wallet publishes this recipe at `GET /manifest.json` under `babbage.oneSat.walletIdentityProof`, and again on `GET /health`.
+
+| Field | Value |
+| --- | --- |
+| Methods | `waitForAuthentication`, `getPublicKey`, `createSignature` |
+| `protocolID` | `[2, 'wallet identity proof']` |
+| `keyID` | `identity-proof:<normalized-origin>` |
+| `counterparty` | `anyone` |
+| Signed bytes | `data` (UTF-8 canonical JSON). Do not use `hashToDirectlySign`. |
+| Challenge lifetime | At most 5 minutes (`expiresAt - issuedAt <= 300000`) |
+| Nonce | At least 128 random bits, unpadded base64url, issued by the verifier |
+
+`normalized-origin` is the host the bridge saw, lowercased, with a leading `www.` removed. The HTTP `Origin` header wins when the browser sends it; otherwise the bridge uses `originator`. Include a non-default port. Do not put a scheme, path, or display name in `keyID` or in `challenge.origin`.
+
+`getPublicKey` for this proof also sets `forSelf: true`.
+
+## Challenge
+
+Serialize with `JSON.stringify` on an object whose keys are inserted in this order. No extra fields, no whitespace, no pre-hash.
+
+```typescript
+type WalletIdentityChallenge = {
+  domain: 'handcash-wallet-identity-proof';
+  version: 1;
+  origin: string;
+  nonce: string;
+  issuedAt: number;
+  expiresAt: number;
+  purpose: string;
+};
+
+function serializeChallenge(c: WalletIdentityChallenge): string {
+  return JSON.stringify({
+    domain: c.domain,
+    version: c.version,
+    origin: c.origin,
+    nonce: c.nonce,
+    issuedAt: c.issuedAt,
+    expiresAt: c.expiresAt,
+    purpose: c.purpose,
+  });
+}
+```
+
+`issuedAt` and `expiresAt` are Unix milliseconds. `expiresAt` must be after `issuedAt` and no more than five minutes later. HandCash allows at most 60 seconds of clock skew and rejects an already-expired challenge. `purpose` is 1–120 trimmed printable characters and is shown in the approval prompt.
+
+## Ask the wallet
+
+```typescript
+const origin = location.host.toLowerCase().replace(/^www\./, '');
+const protocolID = [2, 'wallet identity proof'] as const;
+const keyID = `identity-proof:${origin}`;
+
+await wallet.waitForAuthentication();
+
+const challenge: WalletIdentityChallenge = await fetch('/api/wallet-challenge').then((r) => r.json());
+if (challenge.origin !== origin) throw new Error('Origin mismatch');
+
+const data = Array.from(new TextEncoder().encode(serializeChallenge(challenge)));
+const { publicKey } = await wallet.getPublicKey({
+  protocolID,
+  keyID,
+  counterparty: 'anyone',
+  forSelf: true,
+});
+const { signature } = await wallet.createSignature({
+  protocolID,
+  keyID,
+  counterparty: 'anyone',
+  data,
+});
+
+await fetch('/api/wallet-proof', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ challenge, publicKey, signature }),
+});
+```
+
+## Verify on the server
+
+Rebuild the bytes from the challenge you stored. Do not trust bytes the browser sends. Reject an unknown, expired, origin-mismatched, purpose-mismatched, or already-consumed nonce. The submitted `issuedAt`, `expiresAt`, and `purpose` must match the stored challenge. A failed verification must not consume the nonce. A successful verification consumes it once, in the same write that opens the session.
+
+```typescript
+import { PublicKey, Signature } from '@bsv/sdk';
+
+function verifyWalletProof(
+  publicKey: string,
+  signature: number[],
+  challenge: WalletIdentityChallenge,
+): boolean {
+  const data = Array.from(new TextEncoder().encode(serializeChallenge(challenge)));
+  try {
+    return PublicKey.fromString(publicKey).verify(data, Signature.fromDER(signature));
+  } catch {
+    return false;
+  }
+}
+```
+
+Bind the derived `publicKey` to the account created by that consumed challenge. Later sign-ins for that account must present the same key, unless you have an explicit recovery flow.
+
+## Identity key vs this proof
+
+`getPublicKey({ identityKey: true })` returns the account identity key, or a pairwise key when the user or the app selected `identityScope: 'pairwise'`. Use that key when you need a wallet identifier. Use the identity-proof key when you need a signature bound to your origin.
+
+## Next steps
+
+- [Signing and encryption](/brc-wallet/signing)
+- [Handles](/brc-wallet/handles)
+- [Permissions and scopes](/brc-wallet/permissions)

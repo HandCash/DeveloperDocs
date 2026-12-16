@@ -11,7 +11,7 @@ This documentation uses our older SDK (`@handcash/handcash-connect`), but the v3
 
 # Burn and Create Items
 
-Burn existing items and create new items in a single atomic operation using the HandCash Connect SDK.
+The current route is `POST /v3/itemCreationOrder/burnAndCreate`. Sign it with the business wallet private key. The body needs `burn.origins` (1 to 1000). Optional `issue` needs `referencedCollection` and 1 to 100 collection items. `@handcash/sdk` does not wrap this call. The legacy SDK example below uses a business-wallet key, not a bearer token.
 
 ## Prerequisites
 

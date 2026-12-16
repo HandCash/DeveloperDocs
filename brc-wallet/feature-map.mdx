@@ -17,6 +17,7 @@ Each task page is published as markdown. Hand an agent the `.md` URL, or open it
 | Getting started | [getting-started.md](https://docs.handcash.io/brc-wallet/getting-started.md) |
 | Permissions and errors | [permissions.md](https://docs.handcash.io/brc-wallet/permissions.md) |
 | Payments | [payments.md](https://docs.handcash.io/brc-wallet/payments.md) |
+| Multi-coin & Arc USD | [multi-coin.md](https://docs.handcash.io/brc-wallet/multi-coin.md) |
 | Collectables | [items.md](https://docs.handcash.io/brc-wallet/items.md) |
 | Tokens | [tokens.md](https://docs.handcash.io/brc-wallet/tokens.md) |
 | Signing | [signing.md](https://docs.handcash.io/brc-wallet/signing.md) |
@@ -26,7 +27,7 @@ Each task page is published as markdown. Hand an agent the `.md` URL, or open it
 
 ## How to read this page
 
-Connect (`@handcash/sdk`) is a cloud API: your server holds `appId` and `appSecret`, the user hands you an `authToken`, and HandCash executes on their behalf. The BRC wallet is the user's own keys on Desktop or Mobile: your app is identified by its origin, the user approves each capability once, and every payment, item, and token is a transaction your app describes and the wallet signs.
+Connect (`@handcash/sdk`) is a cloud API: your server holds `appId` and `appSecret`, the user authorizes a key pair, and your server signs requests with that private key. `getAccountClient` names the argument `authToken`; pass the private key hex. The BRC wallet is the user's own keys on Desktop or Mobile: your app is identified by its origin, the user approves each capability once, and every payment, item, and token is a transaction your app describes and the wallet signs.
 
 That is why the right-hand column is short. Payments, items, and tokens are not separate APIs on the BRC wallet — they are `createAction`, `internalizeAction`, and `listOutputs` with different scripts, baskets, and tags.
 
@@ -49,22 +50,23 @@ Hand these four to a developer integrating today. Each one has HandCash behavior
 | | Call | Stop here |
 | --- | --- | --- |
 | Auth | `isAuthenticated`, then `waitForAuthentication` | The origin is the session. There is no `authToken` and no app secret. |
-| Payments | `createAction`, `signAction`, `abortAction`, `internalizeAction`, `listActions`, `listOutputs` on basket `default` | Amounts are satoshis. Auto-pay and the BRC-73 cap cover plain payments only. Retry `CHANGE_CHAINING_REQUIRED`. |
+| Payments | `createAction`, `signAction`, `abortAction`, `internalizeAction`, `listActions`, `getBalance` | Amounts are satoshis. Auto-pay and the BRC-73 cap cover plain payments only. Retry `CHANGE_CHAINING_REQUIRED`. `getBalance` asks the user. |
 | Items | `listOutputs` on `p 1sat …`, `createAction` into basket `1sat`, `internalizeAction` with `basket insertion` | Always prompts. The app builds the ordinal script. Reads return only what the user granted. The contract is BRC-147, 150, 164, and 165; see [The 1Sat stack](#the-1sat-stack). |
-| Tokens | `listBntAssets`, `issueBntAsset`, `mintBntAsset`, `transferBntAsset`; reads on `p bntft …` | HandCash methods: feature-detect. The wallet builds and signs every BNT transaction; apps never write or spend a BNT output. BSV-21 / BRC-162 is not supported. |
+| Multi-coin | `listAssetProfiles`, `getCoinAddress`, `listCoins`, `sendCoins`, `getArcUsdAddress`, `listArcUsd`, `sendArcUsd` | Feature-detect via `listAssetProfiles` (BRC-214). Covers LTC, BCH, BTC, DOGE (BRC-213) and Circle Arc USD under the same per-origin fiat Auto-pay budget. See [Multi-coin and Arc USD](/brc-wallet/multi-coin). |
+| Tokens | `listBntAssets`, `issueBntAsset`, `mintBntAsset`, `transferBntAsset`; IPT reads on `p iptft …` and `p iptnft …` | HandCash methods: feature-detect. Open and countersigned modes. Apps never write or spend those outputs. BSV-21 / BRC-162 is not supported. See [Tokens](/brc-wallet/tokens). |
 
 Ordinary signing rides along with auth when a back end needs proof the wallet holds the key: `getPublicKey`, `createSignature`, `verifySignature`, `encrypt`, `decrypt`, `createHmac`, `verifyHmac`. A `createSignature` whose `protocolID` is `[2, 'wallet identity proof']` is checked against the calling origin. Any other protocol is signed as a normal BRC-42 signature.
 
-Two HandCash conveniences are safe behind a `404` check: `getBalance` (otherwise sum basket `default`) and `getClaimedCloudHandle` (otherwise the identity key).
+Two HandCash conveniences are safe behind a `404` check: `getBalance` (the user approves the read) and `getClaimedCloudHandle` (otherwise the identity key). A third-party app must not sum basket `default`.
 
-Leave the rest of this page for later. Certificates, identity discovery, and key-linkage reveals are forwarded to the wallet and have no HandCash proof that a third-party call succeeds. BRC-230 returns `404`. Market, migration, and handle writes return `403` to every other origin.
+Leave the rest of this page for later. Certificates, identity discovery, and key-linkage reveals are forwarded to the wallet and have no HandCash proof that a third-party call succeeds. BRC-230 returns `404`. Migration and handle-claim writes return `403` to every other origin. Market methods are open to a connected origin and still prompt. There is no swap method. App-sponsored fees are not available.
 
 ## Authentication and identity
 
 | Connect (`@handcash/sdk`) | BRC wallet (BRC-100) | Notes |
 | --- | --- | --- |
-| `sdk.getRedirectionUrl()` → user signs in → `authToken` | `wallet.isAuthenticated()` then `wallet.waitForAuthentication()` | No redirect, no token. The wallet shows one Authorize prompt for your origin and remembers it per account. |
-| `sdk.getAccountClient(authToken)` | Nothing | The connection is the origin. Every call carries `originator`; there is no per-user client to construct. |
+| `sdk.getRedirectionUrl()` → user signs in → server keeps the private key | `wallet.isAuthenticated()` then `wallet.waitForAuthentication()` | No redirect and no bearer token. The wallet shows one Authorize prompt for your origin and remembers it per account. |
+| `sdk.getAccountClient(privateKeyHex)` | Nothing | The connection is the origin. Every call carries `originator`; there is no per-user client to construct. |
 | `Connect.getCurrentUserProfile()` → handle, paymail, display name, avatar | `wallet.getPublicKey({ identityKey: true })` | The stable user identity is the identity public key. The handle is a HandCash extension: `getClaimedCloudHandle` on the bridge, feature-detect it. Email and avatar are not exposed. |
 | `Connect.getPermissions()` | Nothing to poll | Grants are per origin and per method group. A call the user has not approved prompts; a refused call returns `403 ACTION_DENIED` or `PERMISSION_DENIED`. |
 | App secret on your server | Nothing | There is no server secret. Your app never holds anything the user did not sign. |
@@ -79,8 +81,8 @@ Task page: [Permissions and scopes](/brc-wallet/permissions) · [permissions.md]
 | `denominationCurrencyCode: 'USD'` | Not available | Amounts are satoshis. Convert on your side before you build the output. |
 | Multiple `receivers` in one `pay` | Multiple `outputs` in one `createAction` | One transaction, one prompt. |
 | `description` shown in the HandCash app | `description` and each `outputDescription` | These are what the user reads in the approval prompt. Keep them specific. |
-| `Connect.getSpendableBalances()` | `wallet.listOutputs({ basket: 'default', limit: 1000 })` and sum `satoshis` | Portable. `POST /getBalance` on the HandCash bridge returns the same number as a convenience; feature-detect it. |
-| `Connect.getBalances()` (multi-currency) | Not available | The BRC wallet holds BSV. Fiat display is the app's concern. |
+| `Connect.getSpendableBalances()` | `POST /getBalance` after the user approves | Do not sum basket `default`. A third-party read of that basket is refused on the TypeScript bridge. |
+| `Connect.getBalances()` (multi-currency) | `listAssetProfiles`, then `listCoins` or `listArcUsd` | The wallet also holds LTC, BCH, BTC, DOGE, and Arc USD. Those reads can prompt. |
 | `Connect.getExchangeRate()` | Not available | Use your own rate source. |
 | `Connect.getPaymentDetails({ transactionId })` | `wallet.listActions({ labels: [...], includeOutputs: true })` | Label every action you create; labels are how you find your own transactions later. |
 | Receiving a payment: nothing to do, HandCash credits the handle | `wallet.internalizeAction({ tx: atomicBeef, outputs: [{ protocol: 'wallet payment', paymentRemittance }] })` | The payer or your service hands the wallet the Atomic BEEF. Do not mark a delivery complete until `accepted` is true. |
@@ -93,15 +95,15 @@ Task page: [Payments and actions](/brc-wallet/payments) · [payments.md](https:/
 
 | Connect Items | BRC wallet | Notes |
 | --- | --- | --- |
-| `Connect.getItemsInventory({ body })` | `wallet.listOutputs({ basket: 'p 1sat all', includeTags: true })` | Reads go through a scoped view grant. `totalOutputs` is what the user let your app see, not the whole wallet. A view returns tags and `originVerified`; the wallet forces `includeCustomInstructions` off so provenance BEEF never rides an inventory. |
+| `Connect.getItemsInventory({ body })` | `wallet.listOutputs({ basket: 'p 1sat all', includeTags: true })` | Reads go through a scoped view grant. `totalOutputs` is what the user let your app see, not the whole wallet. Broad views return tags and `originVerified` and force `includeCustomInstructions` off so provenance BEEF never bloats inventory; `includeCustomInstructions: true` is honored only on exact-row `p 1sat id` lookups. |
 | `collectionId` filter | `basket: 'p 1sat collection', tags: ['collection:<id>'], tagQueryMode: 'all'` | Same idea for `p 1sat app`, `p 1sat creator`. |
 | Item `id` / `origin` | `origin:` tag and `customInstructions.origin`; the held row is the `id:` tag | Origin is the genesis outpoint, stable across owners. The tip is the current outpoint a transfer spends. |
 | `rarity`, `color`, `attributes`, `imageUrl` | `customInstructions` JSON your app writes at mint | The wallet reads `name`, `app`, `collectionId`, `content`, `creator`, `provenance`. Anything else is yours to define and render. |
-| `HandCashMinter.createItemsOrder()` (cloud mint) | `wallet.createAction({ outputs: [{ satoshis: 1, basket: '1sat', tags: ['ordinal', 'name:…', 'app:…', 'collection:…'], customInstructions }] })` | Your app builds the ordinal inscription script; the wallet funds and signs. Always prompts, auto-pay never covers items. |
-| `HandCashMinter.createCollectionOrder()` | A `collection:` tag on each item | There is no collection object. The collection is the tag plus your `collectionId` in `customInstructions`. |
+| `POST /v3/itemCreationOrder` (cloud mint) | `wallet.createAction({ outputs: [{ satoshis: 1, basket: '1sat', tags: ['ordinal', 'name:…', 'app:…', 'collection:…'], customInstructions }] })` | Your app builds the ordinal inscription script; the wallet funds and signs. Always prompts, auto-pay never covers items. |
+| `POST /v3/itemCreationOrder` with `itemCreationOrderType: 'collection'` | A `collection:` tag on each item | There is no collection object. The collection is the tag plus your `collectionId` in `customInstructions`. |
 | v2 `transfer` / send item to a handle | `createAction` spending the held tip with label `` `p 1sat input id ${rowId}` `` and one 1-sat output to the recipient script | Supply `inputBEEF`. A recipient script for a BRC identity uses BRC-29 derivation like a payment. |
 | Receiving an item: automatic | `wallet.internalizeAction({ outputs: [{ protocol: 'basket insertion', insertionRemittance: { basket: '1sat', tags, customInstructions } }] })` | Keep `customInstructions` to identity fields; the wallet rebuilds BRC-150 provenance itself. |
-| `HandCashMinter.burnAndCreateItemsOrder()` | A transfer whose output is a protocol-valid terminal spend your app constructs | No burn method. Never turn a failed item path into a plain payment. |
+| `POST /v3/itemCreationOrder/burnAndCreate` | A transfer whose output is a protocol-valid terminal spend your app constructs | No burn method. Never turn a failed item path into a plain payment. |
 | Lock / unlock item | Not available | There is no custodian to hold a lock. A locked state is app-side or a covenant script you design. |
 | Item verified badge | BRC-150 v2 `provenance` in `customInstructions` | Wallet-verified. Missing or oversized proofs show as unproven, never truncated. |
 
@@ -163,9 +165,9 @@ Task page: [Collectables](/brc-wallet/items) · [items.md](https://docs.handcash
 | Connect | BRC wallet | Notes |
 | --- | --- | --- |
 | No fungible token API in Connect | `wallet.listBntAssets()` | Every open asset the wallet holds, with `balance` and `supply`. Output-level reads use `p bntft all`, or `p bntft token` with `bntft:<assetId>` tags; `basket: 'bntft'` directly returns `400 USE_TOKEN_SCOPE`. |
-| — | `issueBntAsset({ kind, sym or name, supply, … })` | Deploys an open token or item. The supply policy (fixed, open, capped, open mint) is fixed at deploy. |
+| — | `issueBntAsset({ kind, mode, sym or name, supply, … })` | `mode` is `open` or `countersign`. A countersigned deploy also names `bcn`, `sil`, and one release. The supply policy is fixed at deploy. |
 | — | `mintBntAsset({ assetId, amount })` | New units of a token you issued, or of an open-mint token. |
-| — | `transferBntAsset({ assetId, recipient, amount })` | The recipient is an identity key; the proof goes to their `bnt` message box and their wallet checks it. No `internalizeAction` step. |
+| — | `transferBntAsset` for open assets; `transferCountersignedAsset` for IPT on shipping Desktop | The recipient is an identity key. Feature-detect the IPT transfer. No `internalizeAction` step. |
 | — | Provenance | The recipient walks every hop back to the deploy and trusts no indexer or issuer (BRC-255 draft). |
 | — | BSV-21 / BRC-162 | Not supported. Requests return `400 ASSET_PROTOCOL_RETIRED` or `400 UNSUPPORTED_P_BASKET`. |
 
@@ -203,7 +205,7 @@ Task page: [Signing and encryption](/brc-wallet/signing) · [signing.md](https:/
 | `INVALID_DESTINATION` | Script validation on your side | The wallet signs the locking script you give it. |
 | Invalid token → re-authenticate | `NOT_AUTHENTICATED` → `waitForAuthentication` | |
 | — | `WALLET_LOCKED`, `OFFLINE_PAYMENTS_DISABLED`, `DOUBLE_SPENT` | Device state. A timeout is not a failure — check `listActions` by label before retrying a payment. |
-| — | `400 USE_P1SAT_SCOPE`, `400 INVALID_P1SAT_SPEND`, `403 MARKET_ORIGIN_DENIED` | Item scope grammar and HandCash-host-only methods. |
+| — | `400 USE_P1SAT_SCOPE`, `400 INVALID_P1SAT_SPEND`, `403 BASKET_ACCESS_DENIED`, `403 BALANCE_READ_DENIED` | Item scope grammar, wallet-internal baskets, and a declined balance read. |
 
 Full list with HTTP statuses: [Permissions and scopes](/brc-wallet/permissions) · [permissions.md](https://docs.handcash.io/brc-wallet/permissions.md).
 
@@ -254,11 +256,14 @@ These travel over the same loopback bridge, use the same JSON envelope, and are 
 
 | Method | Purpose | Portable alternative |
 | --- | --- | --- |
-| `getBalance` | Spendable satoshis in one call | Sum `listOutputs` on basket `default` |
+| `getBalance` | Spendable satoshis after the user approves | None on HandCash. Do not list basket `default`. |
 | `getClaimedCloudHandle` | The `$handle` this device has claimed | Identity key, plus your own handle directory |
+| `listAssetProfiles` | Advertises supported coins (`bsv`, `coin:ltc`, `coin:bch`, `coin:btc`, `coin:doge`, `arc-usd`) and asset profiles without prompting | Assume BSV-only (`createAction`) on `404` |
+| `getCoinAddress` / `listCoins` / `sendCoins` | Receive, list, and send LTC, BCH, BTC, or DOGE (BRC-213) | None (BSV-only fallback) |
+| `getArcUsdAddress` / `listArcUsd` / `sendArcUsd` | Receive, list, and send native Circle Arc USD | None (BSV-only fallback) |
 | Wallet identity proof (a convention, not a method) | Prove to your back end that this wallet holds an identity key | Already portable: `getPublicKey` + `createSignature` under `protocolID [2, 'wallet identity proof']`, `keyID 'identity-proof:<origin>'`, `counterparty 'anyone'`. The manifest's `oneSat.walletIdentityProof` publishes the challenge rules. |
 
-Methods reserved for HandCash hosts refuse any other origin: market (`createMarketListingAdvert`, `createMarketPurchaseIntent`, `purchaseMarketListing`, `createCancelMarketListingAdvert`, `getTokenIcon` → `403 MARKET_ORIGIN_DENIED`), migration (`getLegacyAddress`, `refreshLegacyAddress`, `listMigrationTxids`) and handle administration (`claimCloudHandle`, `clearClaimedCloudHandle`) → `403 MIGRATION_ORIGIN_DENIED`, and `createAdminIdentityProof` (HandCash operations only).
+Market methods are open to any connected origin and still prompt per action. Migration (`getLegacyAddress`, `refreshLegacyAddress`, `listMigrationTxids`) and handle-claim writes (`claimCloudHandle`, `clearClaimedCloudHandle`) return `403 MIGRATION_ORIGIN_DENIED` to other origins. `issueHandle` is open to a connected app. `createAdminIdentityProof` is HandCash operations only.
 
 The origin is taken from the browser's `Origin` header first, then an `originator` header for non-browser clients. That is the identity every grant is keyed to.
 
@@ -302,8 +307,7 @@ async function spendableSats(wallet: WalletClient, hasGetBalance: boolean) {
     const res = await fetch(`${BRIDGE}/getBalance`, { method: 'POST', body: '{}' })
     return (await res.json()).satoshis as number
   }
-  const { outputs } = await wallet.listOutputs({ basket: 'default', limit: 1000 })
-  return outputs.reduce((sum, o) => sum + o.satoshis, 0)
+  throw new Error('This wallet has no getBalance method')
 }
 ```
 
@@ -317,6 +321,6 @@ Ship auth, payments, and items, plus ordinary signing when a back end must check
 | --- | --- | --- |
 | Where the call goes | `https://cloud.handcash.io` | Desktop: `http://127.0.0.1:3321` (HTTPS `:2121` also listens) |
 | Who runs it | Your server | The user's browser or native app |
-| Mobile | Same cloud API | Same wallet core; a public deep-link transport is not yet a contract |
+| Mobile | Same cloud API | Android: `http://127.0.0.1:3321` (in-app WebView tab recommended, or Chrome loopback). iOS: no loopback route yet |
 
 Task page: [Local bridge](/brc-wallet/local-bridge) · [local-bridge.md](https://docs.handcash.io/brc-wallet/local-bridge.md). Live examples: [Transaction Bounce](https://brc-cloud.bcryderman.workers.dev/tx-bounce) and the [wallet demo](https://brc-cloud.bcryderman.workers.dev/wallet-demo).

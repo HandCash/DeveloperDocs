@@ -1,274 +1,101 @@
-# HandCash Payment Requests API - Corrected Documentation
+---
+title: Payment Requests
+description: 'Create a HandCash payment request and read whether it has been paid'
+---
 
-Based on real-world implementation and testing. This documentation corrects errors found in the official docs.
+A payment request is a hosted HandCash checkout. The payer does not need a Connect session with your app.
 
-## API Base URL
-```
-https://cloud.handcash.io/v3/paymentRequests
-```
+## Compared to Stripe Checkout
 
-## Authentication Headers
+| | Stripe Checkout | HandCash payment request |
+| --- | --- | --- |
+| Create | `POST /v1/checkout/sessions` | `POST https://cloud.handcash.io/v3/paymentRequests` |
+| Auth | Secret API key | Headers `app-id` and `app-secret` |
+| Amount | Currency and amount | `receivers[].sendAmount` plus `instrumentCurrencyCode` |
+| Done signal | `checkout.session.completed` webhook | POST to `notifications.webhook.webhookUrl`. The body includes your `appSecret`. |
 
-**IMPORTANT**: Headers are case-sensitive. Use lowercase:
+## Create
 
-```
-app-id: your-target-app-id
-app-secret: your-target-app-secret
-```
-
-## Create Payment Request
-
-**Method**: `POST`  
-**URL**: `https://cloud.handcash.io/v3/paymentRequests`
-
-### Required Fields
-
-| Field | Type | Description | Notes |
-|-------|------|-------------|-------|
-| `product` | Object | Product information | **Required** |
-| `product.name` | String | Product name | **Required** |
-| `product.description` | String | Product description | Optional but recommended |
-| `product.imageUrl` | String | Product image URL | Optional but recommended for UX |
-| `instrumentCurrencyCode` | String | Blockchain currency | **Must be "BSV" or "MNEE"** (NOT USD) |
-| `currency` | String | Display/denomination currency | Use "USD", "EUR", "GBP", etc. |
-| `receivers` | Array | Payment recipients | **Required** |
-| `receivers[].destination` | String | HandCash handle or wallet ID | **Required** |
-| `receivers[].sendAmount` | Number | Amount to send | **Required** |
-| `expirationType` | String | Expiration type | **Required**: "limit", "never", or "onPaymentCompleted" |
-
-### Common Mistakes in Official Docs
-
-1. **WRONG**: `denominationCurrencyCode` 
-   **CORRECT**: `currency`
-
-2. **WRONG**: `instrumentCurrencyCode: "USD"`
-   **CORRECT**: `instrumentCurrencyCode: "BSV"` or `"MNEE"` only
-
-3. **WRONG**: `receivers[].currencyCode` field
-   **CORRECT**: Do NOT include `currencyCode` in receivers array
-
-### Working Example
-
-```bash
-curl --request POST \
-  --url https://cloud.handcash.io/v3/paymentRequests \
-  --header 'Accept: application/json' \
-  --header 'Content-Type: application/json' \
-  --header 'app-id: your-app-id' \
-  --header 'app-secret: your-app-secret' \
-  --data '{
-    "product": {
-      "name": "Premium Subscription",
-      "description": "Monthly premium access",
-      "imageUrl": "https://example.com/product.jpg"
-    },
-    "instrumentCurrencyCode": "BSV",
-    "currency": "USD",
-    "receivers": [
-      {
-        "destination": "yourhandle",
-        "sendAmount": 0.01
-      }
-    ],
-    "expirationType": "never",
-    "redirectUrl": "https://yourapp.com/success"
-  }'
-```
-
-### Response Format
-
-```json
-{
-  "id": "507f1f77bcf86cd799439011",
-  "paymentRequestUrl": "https://pay.handcash.io/507f1f77bcf86cd799439011",
-  "paymentRequestQrCodeUrl": "https://pay.handcash.io/api/paymentPreview/qr/507f1f77bcf86cd799439011",
-  "isEnabled": true,
-  "product": {
-    "name": "Premium Subscription",
-    "description": "Monthly premium access",
-    "imageUrl": "https://example.com/product.jpg"
-  },
-  "paymentAmount": {
-    "amount": 0.01,
-    "currencyCode": "USD"
-  },
-  "receivers": [
-    {
-      "destination": "yourhandle",
-      "sendAmount": 0.01
-    }
-  ],
-  "createdAt": 1650558683,
-  "expirationType": "never"
-}
-```
-
-## List Payment Requests
-
-**Method**: `GET`  
-**URL**: `https://cloud.handcash.io/v3/paymentRequests`
-
-### Query Parameters (Optional)
-
-- `status` - Filter by status (e.g., "pending", "completed")
-
-### Example
-
-```bash
-curl --request GET \
-  --url https://cloud.handcash.io/v3/paymentRequests \
-  --header 'Accept: application/json' \
-  --header 'app-id: your-app-id' \
-  --header 'app-secret: your-app-secret'
-```
-
-### Response
-
-Returns array of payment request objects in `items` array.
-
-## Get Single Payment Request
-
-**Method**: `GET`  
-**URL**: `https://cloud.handcash.io/v3/paymentRequests/{id}`
-
-**IMPORTANT**: In Next.js 16+, you must await params:
-
-```typescript
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const { id } = await params;
-  // Use id...
-}
-```
-
-### Example
-
-```bash
-curl --request GET \
-  --url https://cloud.handcash.io/v3/paymentRequests/507f1f77bcf86cd799439011 \
-  --header 'Accept: application/json' \
-  --header 'app-id: your-app-id' \
-  --header 'app-secret: your-app-secret'
-```
-
-## Update Payment Request
-
-**Method**: `PUT`  
-**URL**: `https://cloud.handcash.io/v3/paymentRequests/{id}`
-
-### Updatable Fields
-
-- `product.name`
-- `product.description`
-- `product.imageUrl`
-- `redirectUrl`
-- `notifications.webhook.webhookUrl`
-- `notifications.webhook.customParameters`
-- `notifications.email`
-- `expirationInSeconds`
-- `decreaseRemainingUnits` (only for `expirationType: "limit"`)
-
-### Example
-
-```bash
-curl --request PUT \
-  --url https://cloud.handcash.io/v3/paymentRequests/507f1f77bcf86cd799439011 \
-  --header 'Accept: application/json' \
-  --header 'Content-Type: application/json' \
-  --header 'app-id: your-app-id' \
-  --header 'app-secret: your-app-secret' \
-  --data '{
-    "product": {
-      "name": "Updated Product Name"
-    }
-  }'
-```
-
-## Delete Payment Request
-
-**Method**: `DELETE`  
-**URL**: `https://cloud.handcash.io/v3/paymentRequests/{id}`
-
-**IMPORTANT**: The API returns an empty response body on success. Do NOT attempt to parse as JSON.
-
-### Example
-
-```bash
-curl --request DELETE \
-  --url https://cloud.handcash.io/v3/paymentRequests/507f1f77bcf86cd799439011 \
-  --header 'app-id: your-app-id' \
-  --header 'app-secret: your-app-secret'
-```
-
-### Handling Delete Response
-
-```typescript
-const response = await fetch(`https://cloud.handcash.io/v3/paymentRequests/${id}`, {
-  method: 'DELETE',
+```javascript
+const response = await fetch('https://cloud.handcash.io/v3/paymentRequests', {
+  method: 'POST',
   headers: {
-    'app-id': process.env.TARGET_APP_ID!,
-    'app-secret': process.env.TARGET_APP_SECRET!,
+    'Content-Type': 'application/json',
+    'app-id': process.env.HANDCASH_APP_ID,
+    'app-secret': process.env.HANDCASH_APP_SECRET,
   },
+  body: JSON.stringify({
+    product: {
+      name: 'Pro plan',
+      description: 'One month',
+      imageUrl: 'https://example.com/pro.png',
+    },
+    paymentMethods: ['onChain'],
+    receivers: [
+      {
+        destination: 'merchant',
+        sendAmount: 10,
+      },
+    ],
+    instrumentCurrencyCode: 'BSV',
+    denominationCurrencyCode: 'USD',
+    requestedUserData: ['paymail', 'email'],
+    notifications: {
+      webhook: {
+        webhookUrl: 'https://example.com/payment-webhook',
+        customParameters: { orderId: '123' },
+      },
+      email: 'merchant@example.com',
+    },
+    redirectUrl: 'https://example.com/orders/123',
+    totalUnits: 1,
+  }),
 });
 
-if (!response.ok) {
-  const text = await response.text();
-  throw new Error(text || 'Failed to delete');
-}
-
-// Success - response body is empty
-return { success: true };
+const paymentRequest = await response.json();
+// paymentRequest.id
+// paymentRequest.paymentRequestUrl
+// paymentRequest.paymentRequestQrCodeUrl
 ```
 
-## Common Issues & Solutions
+| Field | Rule |
+| --- | --- |
+| `product.name` | Required. At most 25 characters. An empty string is allowed. |
+| `product.description` | Optional. At most 200 characters. |
+| `product.imageUrl` | Optional. If omitted, HandCash uses the app icon. |
+| `paymentMethods` | Optional. `onChain` and/or `externalPaymentProcessor`. Default `onChain`. `externalPaymentProcessor` rejects paymail and address receivers. |
+| `receivers` | 1 to 1000. Each needs `destination` (alias, paymail, or address) and `sendAmount` greater than 0. `amount` and `to` are accepted aliases. |
+| `instrumentCurrencyCode` | Required. `BSV` or `MNEE`. `currencyCode` is accepted as an alias. |
+| `denominationCurrencyCode` | Only when the instrument is `BSV`. A 3-letter fiat code. Default `BSV`. `denominatedIn` is accepted as an alias. Forbidden when the instrument is `MNEE`. |
+| `requestedUserData` | Optional. `paymail`, `email`, `phoneNumber`. |
+| `notifications.webhook.webhookUrl` | Optional. HTTPS, or HTTP on localhost. |
+| `notifications.webhook.customParameters` | Optional object echoed in the webhook. |
+| `notifications.email` | Optional receipt address. |
+| `redirectUrl` | Optional. HTTPS, or HTTP on localhost. |
+| `totalUnits` | Optional inventory cap. |
+| `expiresAt` | Optional ISO date in the future. `expirationInSeconds` is a deprecated alias. If you omit both, the request stays open until 2100. |
+| `enabledAt` | Optional ISO date. Default now. |
 
-### Issue: "instrumentCurrencyCode must be one of [MNEE, BSV]"
+The create response uses `id`, not `paymentRequestId`. It also returns `paymentRequestUrl`, `paymentRequestQrCodeUrl`, `currencyCode` (the instrument), `paymentAmount`, `isEnabled`, `expiresAt`, and `createdAt`.
 
-**Solution**: Never use "USD" for `instrumentCurrencyCode`. Only use "BSV" or "MNEE".
+## Read, list, edit, delete
 
-### Issue: "denominationCurrencyCode is not allowed"
+All of these send `app-id` and `app-secret`.
 
-**Solution**: The field is called `currency`, not `denominationCurrencyCode`.
-
-### Issue: "receivers[0].currencyCode is not allowed"
-
-**Solution**: Do not include `currencyCode` in the receivers array.
-
-### Issue: "Unexpected end of JSON input" on DELETE
-
-**Solution**: The DELETE endpoint returns an empty body. Handle this by reading as text first:
-
-```typescript
-const text = await response.text();
-const data = text ? JSON.parse(text) : { success: true };
+```
+GET    https://cloud.handcash.io/v3/paymentRequests
+GET    https://cloud.handcash.io/v3/paymentRequests/{id}
+PUT    https://cloud.handcash.io/v3/paymentRequests/{id}
+DELETE https://cloud.handcash.io/v3/paymentRequests/{id}
 ```
 
-### Issue: "id must be a valid MongoDB ObjectId"
+A public checkout page can read `GET /v3/paymentRequests/public/{id}` without those headers.
 
-**Solution**: In Next.js 16+, dynamic route params must be awaited:
+`PUT` may change `product`, `redirectUrl`, `notifications`, `expiresAt`, `decreaseRemainingUnits`, `shop`, and `priceBeforeDiscount`. It cannot re-enable a request. `DELETE` removes it.
 
-```typescript
-const { id } = await params; // NOT: const { id } = params;
-```
+The private read does not include a paid flag. Treat the [webhook](/handcash-pay/webhooks) as the payment notice, and keep `notifications.webhook.customParameters.orderId` so you can match it to your order.
 
-## Field Mapping Guide
+## Next steps
 
-| Official Docs | Actually Works | Type |
-|--------------|----------------|------|
-| `denominationCurrencyCode` | `currency` | String |
-| `instrumentCurrencyCode: "USD"` | `instrumentCurrencyCode: "BSV"` or `"MNEE"` | String |
-| `App-Id` (uppercase) | `app-id` (lowercase) | Header |
-| `App-Secret` (uppercase) | `app-secret` (lowercase) | Header |
-| `receivers[].currencyCode` | ❌ Do not include | N/A |
-
-## Complete Working Implementation
-
-See the `payment-requests-package` folder for a complete, tested implementation including:
-
-- `app/api/payment-requests/route.ts` - POST and GET handlers
-- `app/api/payment-requests/[id]/route.ts` - GET, PUT, DELETE handlers
-- `components/payment-request-management.tsx` - Full UI component
-
-All code has been tested and confirmed working with the HandCash API.
+- [Payment Request Webhooks](/handcash-pay/webhooks)
+- [Get Started with Payment Requests](/handcash-pay/getting-started)

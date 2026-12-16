@@ -1,62 +1,58 @@
 ---
 title: Getting Started
-description: 'Complete guide to using the Handcash SDK v3'
+description: 'Use @handcash/sdk for HandCash Connect from a Node.js server'
 ---
 
-# Handcash SDK v3
+`@handcash/sdk` 1.0.2 is a Node.js Connect client. It exports `getInstance` and `Connect`. It does not export `Minter`, `Items`, `Users`, or a Wallet API client.
 
-The Handcash SDK v3 (`@handcash/sdk`) is a fully-featured Node.js library that provides seamless integration with Handcash services. It includes Connect, Items, Wallet API, and Business Wallet functionality.
+## Compared to OAuth 2.0
 
-## Quick Start
+Connect redirects the user like OAuth 2.0 and uses a `state` value against CSRF. The callback does not return a bearer token. Your server creates a secp256k1 key pair, sends the public key in the redirect, and signs later requests with the private key. `getAccountClient` names that argument `authToken`. Pass the private key hex.
 
-### Installation
+## Install
 
 ```bash
 npm install @handcash/sdk
 ```
 
-### Basic Setup
-
 ```typescript
 import { getInstance, Connect } from '@handcash/sdk';
 
 const sdk = getInstance({
-  appId: 'YOUR_APP_ID',
-  appSecret: 'YOUR_APP_SECRET',
+  appId: process.env.HANDCASH_APP_ID!,
+  appSecret: process.env.HANDCASH_APP_SECRET!,
 });
 
-// Get user client after authentication
-const client = sdk.getAccountClient('<AUTH_TOKEN>');
+const client = sdk.getAccountClient(userPrivateKeyHex);
+const { data: profile } = await Connect.getCurrentUserProfile({ client });
 ```
 
-## Available Features
+Keep the SDK on the server. It signs with `node:crypto`.
 
-### 🔗 **Connect** - User Authentication & Payments
-- User authentication and profile management
-- Send and receive payments
-- Check balances and exchange rates
-- Manage user permissions
+## Connect methods
 
-### 🎮 **Items** - Digital Items & NFTs
-- Create and manage digital items
-- Transfer items between users
-- Burn and craft items
-- Inventory management
+| Method | Permission |
+| --- | --- |
+| `getCurrentUserProfile` | Connected user |
+| `getPublicUserProfiles` | App secret |
+| `getPermissions` | Connected user |
+| `getExchangeRate` | App secret |
+| `getDepositAddress` | Connected user |
+| `getBalances` | `READ_BALANCE` |
+| `getSpendableBalances` | `READ_BALANCE` |
+| `pay` | `PAY` |
+| `getPaymentDetails` | `PAY` |
+| `getItemsInventory` | `ITEMS_READ` |
 
-### 💼 **Business Wallet** - Business Operations
-- Manage business payouts
-- Create and manage business wallets
-- Automated payment systems
+## Other surfaces
 
-### 🏪 **Wallet API** - User Wallet Creation
-- Create wallets for users with email verification
-- Manage user accounts programmatically
-- Custom verification flows
+- Create cloud accounts with [Wallet API](/wallet-api/create-user-account), or with `POST /v3/connect/account` when `createAccounts` is enabled. The SDK has no `createUserAccount`.
+- Mint items with signed `POST /v3/itemCreationOrder`. See [Create Items](/v3/items/creation).
+- Hosted checkout uses [Payment Requests](/handcash-pay/manage-payment-request), not the SDK.
+- Self-custodial apps use the [BRC wallet](/brc-wallet/overview).
 
-## Next Steps
+## Next steps
 
-Choose a feature from the navigation menu to get started with specific functionality. Each section includes:
-- **Suggested Prompt** to help you find what you need
-- **Simple examples** for common use cases
-- **Complete API reference** for advanced usage
-
+- [Authentication](/v3/connect/authentication)
+- [Payments](/v3/connect/payments)
+- [Items inventory](/v3/items/inventory)

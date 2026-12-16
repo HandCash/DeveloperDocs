@@ -25,7 +25,7 @@ Use `'anyone'` when third parties must verify the result, `'self'` for records o
 const { publicKey: identityKey } = await wallet.getPublicKey({ identityKey: true });
 ```
 
-This is the user's stable identity across apps. Use it as the account handle in your backend.
+This is the account identity key, unless the user or the app selected a pairwise identity. Use it as a wallet identifier. To sign a user into your backend, follow the origin-bound [wallet identity proof](/brc-wallet/identity-proof). That proof uses a derived key, not this identity key.
 
 ## Derive an app-scoped key
 

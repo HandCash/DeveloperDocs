@@ -9,48 +9,63 @@ description: Beta developer docs for the HandCash BRC wallet (Desktop + Mobile) 
 
 ## What this section is for
 
-These pages are for developers building against the **HandCash BRC wallet** — the self-custodial Open BSV wallet that ships as:
+These pages are for developers building against the **HandCash BRC wallet** — the self-custodial Open BSV and multi-coin wallet that ships as:
 
 | Part | Role |
-|------|------|
-| **Desktop** | Electron shell + local [BRC-100](https://brc.dev/100) bridge |
-| **Mobile** | Capacitor shell over the same wallet UI core |
-| **Your app** | Talks to the wallet over the local bridge (or a conforming BRC-100 client) |
+| --- | --- |
+| **Desktop** | Native desktop shell (`handcash-aeon` on Linux, native Rust/Swift shells on Windows and macOS) + local [BRC-100](https://brc.dev/100) bridge |
+| **Mobile (Android)** | Capacitor shell with an in-app browser tab (WebView bridge) plus loopback `http://127.0.0.1:3321` for external browsers |
+| **Your app** | Talks to the wallet over the local bridge using `@bsv/sdk` `WalletClient` or plain HTTP |
 
 It is **not** documentation for:
 
 | Product | Docs |
-|---------|------|
+| --- | --- |
 | **HandCash Connect** (cloud OAuth / `@handcash/sdk`) | [v3 getting started](/v3/getting-started) |
 | **Wallet API (WaaS)** (`/v1/waas/*`) | [Wallet API getting started](/wallet-api/getting-started) |
 
-If your integration still uses Connect auth tokens or WaaS access keys, stay in those sections. Switch here when you target the user’s **local BRC wallet** (identity key, baskets, `createAction` / `internalizeAction`, permissions).
+If your integration uses Connect auth tokens or WaaS access keys, stay in those sections. Switch here when you target the user's **local BRC wallet** (identity key, baskets, `createAction` / `internalizeAction`, multi-coin profiles, and origin-gated permissions).
+
+## Coming from MetaMask, Phantom, or WalletConnect?
+
+If you have built EVM or Solana dApps, the BRC-100 model maps cleanly — with four deliberate architectural differences:
+
+| Concept | MetaMask (EIP-1193) / Phantom | HandCash BRC Wallet (BRC-100) |
+| --- | --- | --- |
+| **Transport** | Browser extension injecting `window.ethereum` / EIP-6963, or WalletConnect relay | Loopback HTTP bridge (`http://127.0.0.1:3321`) or in-app Mobile tab — works from any browser or native app with no extension required |
+| **Account identity** | Single public `0x...` address reused across every app | Stable `identityKey` + **BRC-42/43** per-app derived child keys so payments and proofs do not leak cross-app linkability |
+| **Sign-in proof** | SIWE (EIP-4361) `personal_sign` | **BRC-138** Wallet-to-App Identity Proof via `getPublicKey` + `createSignature` with origin-bound key derivation |
+| **Spending limits** | ERC-20 `approve()` allowances or session keys | User-controlled **Auto-pay** + web manifest **BRC-73** `spendingAuthorization` monthly cap shared across BSV, native coins, and Arc USD |
+| **State & verification** | Trusts JSON-RPC nodes (Infura/Alchemy) and third-party NFT indexers | Self-verifying **Atomic BEEF** (BRC-62) SPV proofs, local header chains for BTC/LTC/BCH/DOGE, and BRC-150 item lineage |
+| **Assets & tokens** | Smart contracts (ERC-20, ERC-721, SPL) | UTXO protocols: **1Sat** collectables (BRC-147/150), **BNT** and **IPT** tokens, native UTXO coins (BRC-213), and Circle **Arc USD**. Swaps stay in the wallet UI. |
 
 ## Mental model
 
-- The user holds keys in HandCash Desktop or Mobile.
-- Your app requests wallet methods over **BRC-100**.
-- On Desktop, HandCash exposes a **local HTTP bridge** (loopback) so web and native apps can call those methods with origin-gated permissions.
-- Custody stays with the user. Cloud messagebox / handle resolve are convenience services, not required for payments to succeed.
+- The user holds keys locally in HandCash Desktop or Mobile. There is no `app-id` or `app-secret`.
+- Your app requests wallet methods over **BRC-100** and is identified by its web **origin**.
+- On Desktop and Android, HandCash exposes a **local loopback bridge** (`http://127.0.0.1:3321`) so web and native apps can call methods with origin-gated permissions.
+- Custody stays with the user. Cloud messagebox and handle resolution are convenience services, not required for payments to succeed.
 
 ## In this section
 
-- **[Feature map](/brc-wallet/feature-map)** — what to integrate today (auth, payments, items, BNT tokens), and the Connect call each one replaces. [feature-map.md](https://docs.handcash.io/brc-wallet/feature-map.md)
-- **[Getting started](/brc-wallet/getting-started)** — prerequisites, when to use the BRC wallet vs Connect / WaaS
-- **[Wallet interactions](/brc-wallet/interactions)** — the map: every app-facing method and permission level
+- **[Feature map](/brc-wallet/feature-map)** — what to integrate today (auth, payments, multi-coin, items, BNT tokens), and the Connect call each replaces ([feature-map.md](https://docs.handcash.io/brc-wallet/feature-map.md))
+- **[Getting started](/brc-wallet/getting-started)** — prerequisites, first connection, and choosing the right surface
+- **[Wallet interactions](/brc-wallet/interactions)** — complete map of app-facing methods and permission tiers
 - **[Payments and actions](/brc-wallet/payments)** — connect, balance, send BSV, stage and sign, receive, history
-- **[Collectables](/brc-wallet/items)** — read inventory, mint, transfer, and receive 1Sat items
+- **[Multi-coin and Arc USD](/brc-wallet/multi-coin)** — BRC-214 asset profiles, LTC/BCH/BTC/DOGE, native Arc USD, and unified spending budgets
+- **[Collectables](/brc-wallet/items)** — read inventory, mint, transfer, verify, and receive 1Sat items
 - **[Tokens](/brc-wallet/tokens)** — issue, mint, send, and read BNT tokens and items
-- **[Signing and encryption](/brc-wallet/signing)** — keys, signatures, encryption, HMAC, certificates
-- **[Permissions and scopes](/brc-wallet/permissions)** — origins, prompts, auto-pay, scoped baskets, error codes
-- **[Local bridge](/brc-wallet/local-bridge)** — connect to Desktop on loopback, discover the wallet, and handle errors
-- **[Examples](/brc-wallet/examples)** — download Transaction Bounce and the wallet demo
+- **[Signing and encryption](/brc-wallet/signing)** — BRC-138 identity proofs, derived keys, signatures, encryption, HMAC, certificates
+- **[Permissions and scopes](/brc-wallet/permissions)** — origins, prompts, auto-pay, scoped baskets, error codes, deadlines
+- **[Local bridge](/brc-wallet/local-bridge)** — Desktop & Mobile loopback transport, discovery, and error handling
+- **[Examples](/brc-wallet/examples)** — live demos and downloadable reference apps
 
 ## Protocol references
 
 - [BRC-100](https://brc.dev/100) — wallet ↔ application interface
 - [BRC-46](https://brc.dev/46) — output baskets
 - [BRC-29](https://brc.dev/29) — peer payments (when paying another HandCash / BRC identity)
+- [BRC-138](https://bsv.brc.dev/peer-to-peer/0138.md) — wallet-to-app identity proof
 
 ## Try it
 

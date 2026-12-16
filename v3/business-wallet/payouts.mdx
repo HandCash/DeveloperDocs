@@ -11,7 +11,7 @@ Read this documentation then integrate business payouts from the v3 SDK: https:/
 
 ## Business Wallet Authentication
 
-Business payouts require a business wallet authentication token. You need to obtain this token through the Handcash Developer Dashboard for your business wallet.
+Business payouts are signed with the business wallet private key from the Developer Dashboard. `getAccountClient` names that argument `authToken`. Pass the private key hex.
 
 ```typescript
 import { getInstance, Connect } from '@handcash/sdk';
@@ -22,7 +22,7 @@ const sdk = getInstance({
 });
 
 // Get business wallet client using business auth token
-const businessClient = sdk.getAccountClient('<BUSINESS_WALLET_AUTH_TOKEN>');
+const businessClient = sdk.getAccountClient(process.env.BUSINESS_WALLET_PRIVATE_KEY!);
 ```
 
 ## Send Business Payouts

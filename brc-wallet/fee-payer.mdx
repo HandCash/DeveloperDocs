@@ -1,0 +1,23 @@
+---
+title: App-sponsored fees
+description: 'App-sponsored fee payment is not available to apps. The user wallet pays the network fee.'
+---
+
+<Warning>
+**Not available.** Do not call a sponsor endpoint from an app, and do not tell users that HandCash will pay their fee.
+</Warning>
+
+BRC-CLOUD contains an app-sponsored fee payer under `/v1/sponsor/*`. It is switched off (`FEE_PAYER_ENABLED` is false) until the pool is funded and reviewed. HandCash Desktop does not call it. A request to that path returns `503` with `fee-payer-disabled`.
+
+Until that changes:
+
+- A BRC-100 payment, item mint, or token action is funded by the user's wallet, including the network fee.
+- Auto-pay covers the payment amount the user approved. It does not move fee payment onto your app.
+- Connect and Payment Requests settle through HandCash cloud. They are separate from this switch.
+
+When the fee payer is enabled, this page will name the endpoints, the app API key, and the fee-only policy. Until then, budget the fee on the paying wallet.
+
+## Next steps
+
+- [Payments and actions](/brc-wallet/payments)
+- [Permissions and scopes](/brc-wallet/permissions)

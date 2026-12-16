@@ -23,7 +23,7 @@ Read this documentation then integrate item inventory from the v3 SDK: https://d
 import { getInstance, Connect } from '@handcash/sdk';
 
 const sdk = getInstance({ appId, appSecret });
-const client = sdk.getAccountClient(authToken);
+const client = sdk.getAccountClient(userPrivateKeyHex); // parameter name is authToken
 
 const { data: items } = await Connect.getItemsInventory({
   client,
@@ -141,8 +141,8 @@ interface ItemAttribute {
 ### User's Item Collection
 
 ```typescript
-async function getUserCollection(authToken: string) {
-  const client = sdk.getAccountClient(authToken);
+async function getUserCollection(userPrivateKeyHex: string) {
+  const client = sdk.getAccountClient(userPrivateKeyHex);
   
   const { data: items } = await Connect.getItemsInventory({
     client,
@@ -166,8 +166,8 @@ async function getUserCollection(authToken: string) {
 ### Search by Rarity
 
 ```typescript
-async function getRareItems(authToken: string, rarity: string) {
-  const client = sdk.getAccountClient(authToken);
+async function getRareItems(userPrivateKeyHex: string, rarity: string) {
+  const client = sdk.getAccountClient(userPrivateKeyHex);
   
   const { data: items } = await Connect.getItemsInventory({
     client,
@@ -186,8 +186,8 @@ async function getRareItems(authToken: string, rarity: string) {
 ### Item Statistics
 
 ```typescript
-async function getItemStats(authToken: string) {
-  const client = sdk.getAccountClient(authToken);
+async function getItemStats(userPrivateKeyHex: string) {
+  const client = sdk.getAccountClient(userPrivateKeyHex);
   
   const { data: items } = await Connect.getItemsInventory({
     client,

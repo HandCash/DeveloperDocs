@@ -1,48 +1,59 @@
 ---
 title: Introduction
-description: 'Handcash Developer Tools - v3 SDK, Items, Business Wallet, and Wallet Infrastructure'
+description: 'HandCash Developer Documentation — BRC Wallet (BRC-100), Connect v3 SDK, Payment Requests, and Wallet API (WaaS)'
 ---
 
-## Handcash Developer Tools
+## Choose Your Integration Surface
 
-Integrate Handcash into your applications. **`@handcash/sdk`** covers **Connect** (auth, payments, items). **Wallet API** (embedded wallets) uses REST `/v1/waas/*` — see [Wallet API getting started](/wallet-api/getting-started). The **BRC wallet** (Desktop / Mobile, beta) starts at the [feature map](/brc-wallet/feature-map) ([feature-map.md](https://docs.handcash.io/brc-wallet/feature-map.md)): auth, payments, items, and BNT tokens. The rest of the section is under [BRC wallet](/brc-wallet/overview).
+HandCash offers four distinct integration surfaces depending on who holds keys, how users onboard, and whether your app runs in the browser or on a backend.
+
+| HandCash Surface | Closest Industry Equivalent | Custody | Auth Model | Transport / Package |
+| --- | --- | --- | --- | --- |
+| **[BRC Wallet (Beta)](/brc-wallet/overview)** | **MetaMask / Phantom (EIP-1193) + SIWE** | Self-custodial (user device) | Origin grants + BRC-138 identity proof (no app secret) | Local loopback bridge (`127.0.0.1:3321`) + `@bsv/sdk` `WalletClient` |
+| **[HandCash Connect (v3)](/v3/getting-started)** | **OAuth 2.0 + Stripe Connect** | HandCash cloud account | Redirect flow with CSRF `state` + ephemeral secp256k1 key | Server-side Node.js `@handcash/sdk` (`Connect` only) |
+| **[Payment Requests](/handcash-pay/manage-payment-request)** | **Stripe Checkout / Payment Links** | None required for merchant | `app-id` + `app-secret` + webhook notification | REST `https://cloud.handcash.io/v3/paymentRequests` |
+| **[Wallet API (WaaS)](/wallet-api/getting-started)** | **Privy / Turnkey / Dynamic Embedded Wallets** | Embedded cloud or self-custody xpub | Email OTP + per-user secp256k1 signed requests (SigV4-style) | REST `https://cloud.handcash.io/v1/waas/*` |
+
+<Tip>
+**Building a new self-custodial web app or game?** Start with the **[BRC Wallet feature map](/brc-wallet/feature-map)** ([feature-map.md](https://docs.handcash.io/brc-wallet/feature-map.md)) — it uses open BRC-100 standards with no proprietary SDK lock-in and no server-side app secrets.
+</Tip>
 
 <CardGroup cols={2}>
-  <Card
-    title="BRC wallet"
-    icon="shield-halved"
-    href="/brc-wallet/feature-map"
-  >
-    Beta — integrate auth, payments, items, and BNT tokens
+  <Card title="BRC Wallet (Beta)" icon="shield-halved" href="/brc-wallet/feature-map">
+    Self-custodial Desktop & Mobile — BSV, multi-coin & Arc USD, 1Sat items, BNT tokens, and BRC-138 sign-in
   </Card>
 
-  <Card
-    title="v3 SDK"
-    icon="rocket"
-    href="/v3/getting-started"
-  >
-    Authentication, Payments, Items, Business Tools
+  <Card title="v3 SDK & Connect" icon="rocket" href="/v3/getting-started">
+    Server-side Node.js SDK for Connect profile, payments, and item inventory. Item creation uses the signed REST API.
   </Card>
-  
-  <Card
-    title="Wallet API"
-    icon="gear"
-    href="/wallet-api/getting-started"
-  >
-    Build native wallet infrastructure into your application
+
+  <Card title="Payment Requests API" icon="qrcode" href="/handcash-pay/manage-payment-request">
+    Hosted checkout links, QR codes, inventory caps, and payment completion webhooks
   </Card>
-  
-  <Card
-    title="Developer Dashboard"
-    icon="screwdriver-wrench"
-    href="/developer-dashboard"
-  >
-    Set up your development environment
+
+  <Card title="Wallet API (WaaS)" icon="gear" href="/wallet-api/getting-started">
+    Whitelabel embedded wallets with email onboarding, custom paymail domains, and fiat on-ramps
   </Card>
 </CardGroup>
 
-## Quick Start
+## Quick Start by Surface
 
+<Tabs>
+  <Tab title="BRC Wallet (Browser / Native)">
+```bash
+npm install @bsv/sdk
+```
+
+```typescript
+import { WalletClient } from '@bsv/sdk';
+
+// Discovers HandCash Desktop or Mobile on loopback (http://127.0.0.1:3321)
+const wallet = new WalletClient('auto');
+await wallet.waitForAuthentication();
+const { publicKey } = await wallet.getPublicKey({ identityKey: true });
+```
+  </Tab>
+  <Tab title="Connect v3 SDK (Node.js Server)">
 ```bash
 npm install @handcash/sdk
 ```
@@ -50,8 +61,34 @@ npm install @handcash/sdk
 ```typescript
 import { getInstance, Connect } from '@handcash/sdk';
 
+// Node.js only — never expose appSecret or bundle @handcash/sdk in browsers
 const sdk = getInstance({
-  appId: 'your-app-id',
-  appSecret: 'your-app-secret'
+  appId: process.env.HANDCASH_APP_ID!,
+  appSecret: process.env.HANDCASH_APP_SECRET!,
 });
+
+const client = sdk.getAccountClient(userPrivateKeyHex); // SDK parameter name is authToken; pass the private key hex
+const { data: profile } = await Connect.getCurrentUserProfile({ client });
 ```
+  </Tab>
+  <Tab title="Wallet API / Payment Requests (REST)">
+```bash
+# OpenAPI spec (filter by "Wallet API", "Payment Requests", "Connect", or "Items")
+curl https://cloud.handcash.io/sdk-docs.json
+```
+
+Explore endpoints interactively at **[cloud.handcash.io/sdk-docs](https://cloud.handcash.io/sdk-docs/)**.
+  </Tab>
+</Tabs>
+
+## How HandCash Differs from Popular Stacks
+
+- **Compared to Stripe:** Stripe settles card/bank rails with percentage + fixed fees and multi-day payouts. HandCash settles peer-to-peer on BSV (or MNEE / Arc USD) in seconds with sub-cent network fees, supporting microtransactions down to fractions of a cent.
+- **Compared to MetaMask / EVM wallets:** MetaMask injects `window.ethereum` and relies on JSON-RPC nodes to verify balances and ERC-20/ERC-721 state. The HandCash BRC wallet speaks **BRC-100** over loopback (`127.0.0.1:3321`), verifies transactions locally via **Atomic BEEF** SPV proofs, and scopes keys per app via **BRC-42/43** rather than exposing one reusable account address everywhere.
+- **Compared to OAuth 2.0 (Auth0 / Google):** Connect redirects users like OAuth 2.0 with a `state` CSRF token, but instead of exchanging an authorization code for a bearer token, your backend generates an ephemeral **secp256k1 key pair**, sends the public key in the redirect, and signs every API request with the private key.
+- **Compared to Privy / Turnkey:** Wallet API (`/v1/waas/*`) provides email-OTP embedded wallets with custom `@yourdomain.com` Paymail addresses and optional self-custody (`wallet-xpub`) without requiring an SDK lock-in.
+
+## Next Steps
+
+- Set up credentials in the **[Developer Dashboard](/developer-dashboard)** (required for Connect, Payment Requests, and Wallet API; **not required** for the BRC Wallet).
+- Need help comparing embedded vs cloud vs self-custodial? Read **[Wallet API vs Connect vs BRC Wallet](/wallet-api/waas-vs-connect)**.

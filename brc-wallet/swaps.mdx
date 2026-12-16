@@ -1,0 +1,32 @@
+---
+title: Swaps
+description: 'HandCash swaps coins the wallet already holds. Apps pay and send; they do not call a swap method.'
+---
+
+<Warning>
+**Beta — BRC wallet only.** There is no BRC-100 swap method. Feature-detect coins with `listAssetProfiles`, then send with `createAction`, `sendCoins`, or `sendArcUsd`.
+</Warning>
+
+The user swaps inside HandCash. A connected app cannot quote, lock, or settle a swap.
+
+## What the wallet swaps
+
+Swaps move **Bitcoin SV (BSV)**, **Litecoin (LTC)**, **Bitcoin Cash (BCH)**, **Bitcoin (BTC)**, **Dogecoin (DOGE)**, and **Arc USD** (Circle USDC on Circle Arc). Arc USD swaps only wallet-to-wallet. The custodial backstop covers BSV, LTC, BCH, BTC, and DOGE.
+
+| Route | When it is used | Who holds funds in between |
+| --- | --- | --- |
+| Direct wallet-to-wallet offer | A direct offer pays the taker at least the custodial quote. Taking an offer does not require the maker Labs flag. | Neither party, once both legs lock. A claim watchtower finishes or refunds. |
+| Custodial fixed rate | Default backstop when no direct offer beats it. BRC-CLOUD quotes Exolix and ChangeNOW. | The provider, between deposit and payout. Payout and refund go to this wallet's own addresses. |
+
+A completed direct swap pays 0.33% of one leg. HandCash collects nothing if the swap aborts or refunds. Settings → Labs gates maker offer UX, not the app bridge.
+
+## What an app should do
+
+1. Call `listAssetProfiles` after connect.
+2. Receive and send the coin the user already holds. See [Multi-coin and Arc USD](/brc-wallet/multi-coin).
+3. Leave the swap to the user in HandCash.
+
+## Next steps
+
+- [Multi-coin and Arc USD](/brc-wallet/multi-coin)
+- [Payments and actions](/brc-wallet/payments)

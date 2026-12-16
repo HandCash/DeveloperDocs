@@ -11,7 +11,7 @@ This documentation uses our older SDK (`@handcash/handcash-connect`), but the v3
 
 # Friends
 
-The Friends API allows you to retrieve a list of the user's friends and their public profiles. This requires the `FRIENDS` permission.
+Read friends with `GET /v3/friends`. The request is signed with the user's private key and needs the `FRIENDS` permission. `@handcash/sdk` does not wrap this call. The legacy SDK example below is not the current client.
 
 ## Prerequisites
 

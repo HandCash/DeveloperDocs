@@ -1,0 +1,138 @@
+---
+title: Multi-coin and Arc USD
+description: 'Feature-detect and transact in LTC, BCH, BTC, DOGE (BRC-213) and Circle Arc USD over the HandCash BRC-100 bridge'
+---
+
+<Warning>
+**Beta — HandCash BRC wallet extensions.** Multi-coin methods travel over the local bridge (`http://127.0.0.1:3321`) alongside core BRC-100. Always feature-detect via `listAssetProfiles` (BRC-214) before exposing non-BSV payment flows.
+</Warning>
+
+Alongside **BSV**, HandCash natively holds, verifies, receives, sends, and swaps **Litecoin (LTC)**, **Bitcoin Cash (BCH)**, **Bitcoin (BTC)**, **Dogecoin (DOGE)**, and **Arc USD** (native Circle USDC on Circle Arc EVM).
+
+## Supported currencies and boundaries
+
+| Asset | Profile ID | Decimals | Address / Network | Spendable Verification | Labs Flag |
+| --- | --- | ---: | --- | --- | --- |
+| **Bitcoin SV (BSV)** | `bsv` | 8 | BRC-29 / P2PKH | Atomic BEEF / BRC-100 Toolbox | No |
+| **Litecoin (LTC)** | `coin:ltc` | 8 | P2WPKH `ltc1q` (BIP-143) | 6 blocks on local scrypt header chain | No |
+| **Bitcoin Cash (BCH)** | `coin:bch` | 8 | CashAddr P2PKH (`FORKID`) | 6 blocks on local SHA-256d / ASERT headers | No |
+| **Bitcoin (BTC)** | `coin:btc` | 8 | P2WPKH `bc1q` (pays `bc1q`, `bc1p`, `3…`; **never `1…`**) | 3 blocks on local SHA-256d header chain | No |
+| **Dogecoin (DOGE)** | `coin:doge` | 8 | P2PKH `D…` | 20 blocks on local AuxPoW / DigiShield headers | No |
+| **Arc USD (USDC)** | `arc-usd` | 6 | EIP-55 `0x…` (Circle Arc EVM `chainId 5042` / `5042002`) | 1 confirmation via Arc JSON-RPC receipt | No |
+
+<Note>
+**Important boundaries:**
+- **No Ethereum mainnet:** Ethereum mainnet (`ETH` and Ethereum ERC-20 `USDC`) is **not supported**. `arc-usd` is Circle's native USDC on Circle Arc EVM, distinct from BSVA's ARC transaction broadcaster.
+- **BTC `1…` addresses are refused:** Because legacy `1…` addresses are visually identical to BSV P2PKH addresses, BTC sends accept only `bc1q`, `bc1p`, or `3…` outputs to prevent cross-chain mis-sends.
+- **Local SPV verification:** Native UTXO chains (`ltc`, `bch`, `btc`, `doge`) verify Merkle inclusion and burial depth against local header chains instead of trusting third-party balance APIs.
+</Note>
+
+## Compared to MetaMask / RainbowKit / Phantom multi-chain
+
+| Concept | MetaMask (`wallet_switchEthereumChain`) | HandCash BRC Wallet (BRC-213 / BRC-214) |
+| --- | --- | --- |
+| **Switching chains** | App must ask the user to switch active network before every cross-chain call | **No network switching** — pass `chain` (`ltc`, `bch`, `btc`, `doge`) or call `*ArcUsd` directly |
+| **Capability discovery** | Trial-and-error `wallet_switchEthereumChain` / `wallet_addEthereumChain` | Single silent `POST /listAssetProfiles` returns every enabled coin and asset profile |
+| **Spending caps** | Separate per-chain ERC-20 `approve()` transactions | **One unified per-origin fiat Auto-pay budget** shared across BSV, LTC, BCH, BTC, DOGE, and Arc USD |
+| **Key derivation** | Single EVM `0x` address across chains | Standard BIP-84 / BIP-44 HD paths per chain, isolated from BRC-42 BSV keys |
+
+## Step 1: Feature-detect supported profiles
+
+Call `listAssetProfiles` after `waitForAuthentication`. It reveals which profiles this wallet supports without prompting or exposing user balances:
+
+```typescript
+const BRIDGE = 'http://127.0.0.1:3321';
+
+async function bridgeCall<T>(method: string, body: Record<string, unknown> = {}): Promise<T> {
+  const res = await fetch(`${BRIDGE}/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', originator: location.host },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await res.json();
+  return res.json();
+}
+
+const { profiles } = await bridgeCall<{ profiles: Array<{ id: string }> }>('listAssetProfiles');
+const supported = new Set(profiles.map((p) => p.id));
+// e.g. supported.has('coin:ltc'), supported.has('coin:btc'), supported.has('arc-usd')
+```
+
+If `listAssetProfiles` returns `404`, treat the wallet as BSV-only and use standard BRC-100 `createAction`.
+
+## Step 2: Native UTXO coins (`ltc`, `bch`, `btc`, `doge`)
+
+Three methods cover all four UTXO chains (`chain: 'ltc' | 'bch' | 'btc' | 'doge'`):
+
+| Method | Tier | Purpose |
+| --- | --- | --- |
+| `getCoinAddress` | Connected (no extra prompt) | Get a fresh receiving address for `chain` |
+| `listCoins` | Connected. Shipping Desktop asks the user before showing the balance. | List UTXOs / confirmed & pending payments for `chain` |
+| `sendCoins` | Approval (or Auto-pay) | Send coins to an `address` or a peer `identityKey` |
+
+```typescript
+// 1. Get a receiving address
+const { address } = await bridgeCall<{ address: string }>('getCoinAddress', {
+  chain: 'ltc',
+});
+
+// 2. Inspect spendable balance / deposits
+const ltcState = await bridgeCall('listCoins', { chain: 'ltc' });
+
+// 3. Send a payment (amount in smallest units, e.g. litoshis / satoshis)
+const sent = await bridgeCall('sendCoins', {
+  chain: 'ltc',
+  address: 'ltc1q...',
+  satoshis: 100_000,
+  description: 'Game top-up #412',
+});
+```
+
+<Info>
+**Paying by `identityKey` (BRC-213 §7):** When sending to another HandCash user whose signed profile advertises the target chain, pass `identityKey` in place of `address`. HandCash derives a one-time stealth output and delivers the payment notice over the recipient's coin payment box.
+</Info>
+
+Legacy Litecoin aliases (`getLtcDepositAddress`, `listLtcDeposits`, `withdrawLtc`) remain supported and route through the exact same `sendCoins` gate.
+
+## Step 3: Native Circle Arc USD (`arc-usd`)
+
+Three methods mirror the UTXO flow for native Circle USDC (6 decimals) on Circle Arc EVM:
+
+| Method | Tier | Purpose |
+| --- | --- | --- |
+| `getArcUsdAddress` | Connected (no extra prompt) | Get the wallet's EIP-55 `0x…` Arc USD receiving address |
+| `listArcUsd` | Connected. Shipping Desktop asks the user before showing the balance. | Read Arc USD balance and recent transfers |
+| `sendArcUsd` | Approval (or Auto-pay) | Send an ERC-20 Arc USD transfer |
+
+```typescript
+const { address } = await bridgeCall<{ address: string }>('getArcUsdAddress');
+const balance = await bridgeCall('listArcUsd');
+
+const transfer = await bridgeCall('sendArcUsd', {
+  to: '0xRecipientAddress...',
+  amount: '5.00',
+  description: 'Pro plan renewal',
+});
+```
+
+## Unified per-app Auto-pay budget
+
+All six payment profiles (`bsv`, `coin:ltc`, `coin:bch`, `coin:btc`, `coin:doge`, `arc-usd`) share **one per-origin fiat-valued spending budget**:
+
+- When Auto-pay is enabled, each send is converted to its USD / BSV-satoshi equivalent using cached FX rates and checked against the app's rolling USD window (default `$10 / 24h`) or BRC-73 `spendingAuthorization` monthly satoshi cap.
+- If live/cached FX rates are unavailable for a coin, the wallet fails closed and falls back to an interactive approval prompt.
+- Collectables (`1sat`), BNT tokens (`bntft` / `bntnft`), and experimental Arc wrap/redeem actions are **never** covered by Auto-pay.
+
+## Experimental Labs features
+
+Two additional multi-chain surfaces exist strictly behind user opt-in under **Settings → Labs** (do not assume they are enabled):
+
+- **Wrap USDC (Arc)** (`lab:arcUsdc`): Exposes `planArcUsdcFractionalize`, `planArcUsdcRedeem`, `listArcUsdcWrapClaims`, `getArcUsdcWrapSpendable` (connected reads) and `executeArcUsdcFractionalize`, `executeArcUsdcRedeem` (always interactively prompted).
+- **Solana & SPL / Token-2022** (`lab:solana`): Connects directly to `https://api.mainnet-beta.solana.com` or a user-configured RPC node (never proxied through HandCash servers) and exposes a gated embedded webview Solana Wallet Standard bridge rather than a BRC-214 profile.
+
+## Next steps
+
+- [Swaps](/brc-wallet/swaps)
+- [Payments and actions](/brc-wallet/payments)
+- [Permissions and scopes](/brc-wallet/permissions)
+- [Local bridge](/brc-wallet/local-bridge)

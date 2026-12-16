@@ -35,8 +35,9 @@ Always send `originator` when you are not in a browser. Never claim another site
 | Silent | Answers without prompting | `isAuthenticated` |
 | Connect | Opens the connection prompt once per origin | `waitForAuthentication` |
 | Action | Needs a connection, then approval per call | `createAction`, `signAction`, `internalizeAction`, `relinquishOutput`, `relinquishCertificate`, `acquireCertificate`, `proveCertificate`, `createSignature`, `encrypt`, `decrypt`, `revealCounterpartyKeyLinkage`, `revealSpecificKeyLinkage`, `removeIndexExpansion` |
-| Connected | Needs a connection, no extra prompt | `getPublicKey`, `getBalance`, `abortAction`, `listActions`, `verifySignature`, `createHmac`, `verifyHmac`, `listCertificates`, `discoverByIdentityKey`, `discoverByAttributes`, `listIndexExpansions` |
-| Scoped view | Needs a connection, then a view grant | `listOutputs` on item, token, or index baskets; `installIndexExpansion`, `syncIndexExpansion`, `listIndexExpansionEntries`, `overlayLookup` |
+| Connected | Needs a connection, no extra prompt on the TypeScript bridge | `getPublicKey`, `abortAction`, `verifySignature`, `verifyHmac`, `listCertificates`, `discoverByIdentityKey`, `discoverByAttributes`, `listIndexExpansions` |
+| Balance | Needs a connection, then a balance prompt for a third-party origin | `getBalance`. A denial returns `403 BALANCE_READ_DENIED`. Shipping Desktop also prompts for other sensitive reads, including `listActions`, `listCoins`, and `listArcUsd`. |
+| Scoped view | Needs a connection, then a view grant | `listOutputs` on item, token, IPT, or index baskets; `installIndexExpansion`, `syncIndexExpansion`, `listIndexExpansionEntries`, `overlayLookup` |
 
 ## Connect an origin
 
@@ -105,9 +106,11 @@ Reads of items, tokens, and catalog packs go through permission baskets, not sto
 | `p bntft all` | Every BNT token | none |
 | `p bntft token` | Specific BNT tokens | `bntft:<assetId>` |
 | `p bntft id` | Exact wallet rows | `id:<key>` |
+| `p iptft …` | Issuer-accepted tokens | `all`, `asset`, or `id`, with the matching tag |
+| `p iptnft …` | Issuer-accepted items | `all`, `asset`, `collection`, or `id` |
 | `p index read` | A catalog pack's cache | pack resolved from the basket |
 
-Scope tokens are lowercase and exact. Storage baskets (`1sat`, `bntft`, `bntnft`) are wallet-internal and refused here. BSV-21 / BRC-162 is not supported: `p bsv21 …` returns `400 UNSUPPORTED_P_BASKET`.
+Scope tokens are lowercase and exact. Storage baskets (`1sat`, `bntft`, `bntnft`, `iptft`, `iptnft`) are wallet-internal and refused here. A third-party `listOutputs` must name a basket. `default`, `change`, `admin`, and `specOp` return `403 BASKET_ACCESS_DENIED` on the TypeScript bridge. BSV-21 / BRC-162 is not supported: `p bsv21 …` returns `400 UNSUPPORTED_P_BASKET`.
 
 Where each form belongs:
 
@@ -152,7 +155,9 @@ Reading a pack through `listOutputs` uses `p index read <packId>`; using `p inde
 | `403` | `ACTION_DENIED` | The user declined this transaction or signature. |
 | `403` | `ITEM_VIEW_DENIED` / `TOKEN_VIEW_DENIED` | The user declined the inventory view. |
 | `403` | `INDEX_INSTALL_DENIED` / `INDEX_SYNC_DENIED` / `INDEX_READ_DENIED` / `OVERLAY_LOOKUP_DENIED` | The user declined a catalog request. |
-| `403` | `MARKET_ORIGIN_DENIED` / `MIGRATION_ORIGIN_DENIED` | Host-restricted method called from another origin. |
+| `403` | `BALANCE_READ_DENIED` | The user declined the balance read. |
+| `403` | `BASKET_ACCESS_DENIED` | The basket is wallet-internal, unnamed, or belongs to another app. |
+| `403` | `MIGRATION_ORIGIN_DENIED` | A migration or handle-claim write called from an origin that is not allowed. |
 | `409` | `ACTION_IN_PROGRESS` | The same market action is already running. |
 | `400` | `USE_P1SAT_SCOPE` / `USE_TOKEN_SCOPE` | You sent a storage basket where a scoped basket belongs. |
 | `400` | `INVALID_P1SAT_SCOPE` / `INVALID_TOKEN_SCOPE` | The scope token is not one of the allowed values. |
@@ -181,16 +186,17 @@ The prompt is the user's whole view of your request, so:
 
 ## Reserved for HandCash hosts
 
-Market, migration, handle-claim, and operations methods check the calling host and refuse everyone else:
+Migration, handle-claim writes, and operations methods check the calling host and refuse everyone else:
 
 | Group | Methods | Refusal |
 |-------|---------|---------|
-| Market | `createMarketListingAdvert`, `createMarketPurchaseIntent`, `verifyMarketListingProvenance`, `purchaseMarketListing`, `getMarketSettlementReceipt`, `createCancelMarketListingAdvert`, `getMarketListingStatus`, `markMarketListingPublishFailed`, `getTokenIcon` | `403 MARKET_ORIGIN_DENIED` |
 | Migration | `getLegacyAddress`, `refreshLegacyAddress`, `listMigrationTxids` | `403 MIGRATION_ORIGIN_DENIED` |
-| Handle claim | `claimCloudHandle`, `clearClaimedCloudHandle` | `403 MIGRATION_ORIGIN_DENIED` |
+| Handle claim writes | `claimCloudHandle`, `clearClaimedCloudHandle` | `403 MIGRATION_ORIGIN_DENIED` |
 | Operations | `createAdminIdentityProof` | `400` with a restriction message |
 
-Build on `createAction`, `signAction`, and `internalizeAction` instead. Those are portable to any BRC-100 wallet.
+Market methods are open to any connected origin. Each market write still asks the user. An empty origin is refused. See [Handles](/brc-wallet/handles) for `getClaimedCloudHandle` and `issueHandle`.
+
+Build payments on `createAction`, `signAction`, and `internalizeAction`. Those are portable to any BRC-100 wallet.
 
 ## Next steps
 

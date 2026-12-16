@@ -4,49 +4,62 @@ description: 'Read, mint, transfer, receive, and verify 1Sat items with the BRC 
 ---
 
 <Warning>
-**Beta — BRC wallet only.** Desktop / Mobile over [BRC-100](https://brc.dev/100), not Connect Items.
+**Beta — BRC wallet only.** Desktop / Mobile (Android) over [BRC-100](https://brc.dev/100), not Connect Items.
 </Warning>
 
 ## The model
 
-A collectable is a **one-satoshi ordinal output**. The wallet holds it in storage basket `1sat`, and your app addresses it three different ways depending on what you are doing:
+A collectable is a **one-satoshi ordinal output** held in storage basket `1sat`. Your app addresses it three ways depending on the operation:
 
 | Concept | Value | Used for |
-|---------|-------|----------|
-| Origin | The genesis outpoint, `<txid>_0` | Stable identity of the item across owners |
-| Tip | The current unspent one-satoshi outpoint | The thing a transfer spends |
-| Row id | A wallet-assigned key, tag `id:<key>` | Naming one held row in reads and spends |
+| --- | --- | --- |
+| **Origin** | Genesis outpoint, `<txid>_0` | Stable identity of the item across owners |
+| **Tip** | Current unspent one-satoshi outpoint | Output spent by a transfer |
+| **Row id** | Wallet-assigned key, tag `id:<key>` | Naming one held row in exact reads and spends |
 
-Your app builds the inscription script. The wallet funds the transaction, signs it, files the output, and shows the user what they are approving. Item calls always prompt — auto-pay never covers them.
+Your app builds the inscription script. The wallet funds the transaction, signs it, files the output, and shows the user what they are approving. Item writes always prompt — Auto-pay never covers them.
+
+### Compared to ERC-721 / Metaplex NFTs
+
+| Aspect | ERC-721 / Metaplex (Ethereum / Solana) | 1Sat Collectables (HandCash BRC Wallet) |
+| --- | --- | --- |
+| **Ownership model** | Smart contract mapping `(tokenId -> owner)` | Unspent 1-satoshi UTXO directly in user's wallet (`1sat` basket) |
+| **Reading inventory** | Public RPC / Alchemy / OpenSea indexer sees every NFT in the wallet | **Scoped permission views** (`p 1sat collection`, `p 1sat app`) — apps see only what the user grants |
+| **Authenticity** | Trust contract address via RPC node | **BRC-150 v2** local lineage proof walked from tip back to genesis origin |
+| **Transfer gas** | Variable L1 gas / priority fees | Sub-cent BSV transaction fee |
 
 Prerequisites: a [connected origin](/brc-wallet/permissions#connect-an-origin) and, for reads, an item view grant.
 
 ## Read inventory
 
-Reads use scoped permission baskets, never the storage basket. See [Permissions and scopes](/brc-wallet/permissions#scoped-inventory-views) for the full grammar and grant behaviour.
+Reads use scoped permission baskets, never the internal storage basket `1sat`. See [Permissions and scopes](/brc-wallet/permissions#scoped-inventory-views) for the full grammar and grant behavior.
 
 | Basket | Required tag |
-|--------|--------------|
+| --- | --- |
 | `p 1sat all` | none |
 | `p 1sat collection` | `collection:<id>` |
 | `p 1sat app` | `app:<id>` |
 | `p 1sat creator` | `creator:<id>` |
 | `p 1sat id` | `id:<rowId>` |
 
+<Note>
+**`includeCustomInstructions` rule:** Broad inventory reads (`p 1sat all`, `collection`, `app`, `creator`) always return tags and `originVerified`, and the wallet forces `includeCustomInstructions` **off** so large BRC-150 provenance BEEF blobs never bloat list responses. Pass `includeCustomInstructions: true` only on exact-row `p 1sat id` lookups.
+</Note>
+
 ### All items
 
 ```typescript
 const inventory = await wallet.listOutputs({
   basket: 'p 1sat all',
-  includeCustomInstructions: true,
+  includeTags: true,
   limit: 50,
-  offset: 0
+  offset: 0,
 });
 
 console.log(`${inventory.totalOutputs} rows visible to this app`);
 ```
 
-`totalOutputs` is what your grant exposes, not the wallet's true holdings. A user who approved two collections sees two collections here, with HTTP `200` and no error.
+`totalOutputs` reflects only what the user's grant exposes, not the wallet's full holdings. A user who approved two collections returns those two collections with HTTP `200` and no error.
 
 ### One collection
 
@@ -55,12 +68,12 @@ const robots = await wallet.listOutputs({
   basket: 'p 1sat collection',
   tags: ['collection:robots'],
   tagQueryMode: 'all',
-  includeCustomInstructions: true,
-  limit: 50
+  includeTags: true,
+  limit: 50,
 });
 ```
 
-### One exact row, with its transaction
+### One exact row, with custom instructions and transaction
 
 ```typescript
 const item = await wallet.listOutputs({
@@ -69,26 +82,26 @@ const item = await wallet.listOutputs({
   tagQueryMode: 'all',
   includeCustomInstructions: true,
   include: 'entire transactions',
-  limit: 1
+  limit: 1,
 });
 ```
 
-A specific row id resolves without a prompt, which makes it the right call for a detail screen after the user already picked an item. Tags are always returned for item reads.
+A specific row id resolves silently without a prompt and is the only read scope where `includeCustomInstructions: true` is honored — making it the right call for a detail screen after the user picks an item.
 
 ## Item vocabulary
 
 ### Tags
 
 | Tag | Meaning | Written by |
-|-----|---------|-----------|
-| `ordinal` | Protocol marker | Your app; the wallet adds it on its own imports |
+| --- | --- | --- |
+| `ordinal` | Protocol marker | Your app; wallet adds it on imports |
 | `origin:<txid>.<vout>` | Genesis outpoint | Your app |
 | `name:<text>` | Display name, shown in prompts | Your app |
 | `app:<id>` | Owning app, up to 40 characters | Your app |
 | `collection:<id>` | Collection, up to 80 characters | Your app |
-| `creator:<id>` | Creator, a view filter axis only | Your app |
+| `creator:<id>` | Creator, view filter axis only | Your app |
 | `content:<outpoint>` | Shared media output for derivative items | Your app |
-| `id:<key>` | Held-row key | **The wallet**, unless you supply one |
+| `id:<key>` | Held-row key | **The wallet**, unless supplied |
 
 An item with none of `name`, `app`, `collection`, `content`, or `id` is invisible to third-party apps, so always tag at least a name.
 
@@ -97,7 +110,7 @@ An item with none of `name`, `app`, `collection`, `content`, or `id` is invisibl
 Send a JSON string. The wallet reads these fields:
 
 | Field | Meaning |
-|-------|---------|
+| --- | --- |
 | `origin` | Genesis outpoint in `<txid>_<vout>` form |
 | `name` | Display name |
 | `app` | Owning app id |
@@ -108,7 +121,7 @@ Send a JSON string. The wallet reads these fields:
 
 ## Mint an item
 
-An item mint is a `createAction` with **no inputs** and at least one one-satoshi output in an item basket:
+An item mint is a `createAction` with **no inputs** and at least one one-satoshi output filed into basket `1sat`:
 
 ```typescript
 const { txid } = await wallet.createAction({
@@ -124,21 +137,21 @@ const { txid } = await wallet.createAction({
       customInstructions: JSON.stringify({
         name: 'Robot #42',
         app: 'robot-foundry',
-        collection: 'robots',
-        mediaType: 'image/png'
-      })
-    }
-  ]
+        collectionId: 'robots',
+        mediaType: 'image/png',
+      }),
+    },
+  ],
 });
 ```
 
-The wallet stamps a row id onto the output tags so you can address this exact item later. Baskets and tags index the item; they never create the inscription, so validate the script against the 1Sat protocol before you send it.
+The wallet stamps a row id onto the output tags so you can address this exact item later. Baskets and tags index the item; they never build the inscription script, so validate the script against the 1Sat protocol before sending.
 
-The user sees a **Mint item** prompt with your description and the item name from the `name:` tag. Refusal returns `403 ACTION_DENIED`; funding problems return `400 INSUFFICIENT_FUNDS` or `INSUFFICIENT_OR_STALE_FUNDS`.
+The user sees a **Mint item** prompt with your description and the name from the `name:` tag. Refusal returns `403 ACTION_DENIED`; funding problems return `400 INSUFFICIENT_FUNDS` or `INSUFFICIENT_OR_STALE_FUNDS`.
 
 ## Transfer an item
 
-A transfer spends the held tip and creates the next one. Name the held row with a spend label so the wallet knows which item you mean:
+A transfer spends the held tip and creates the next 1-sat output. Name the held row with a spend label so the wallet verifies which item is being spent:
 
 ```typescript
 const { txid } = await wallet.createAction({
@@ -149,28 +162,28 @@ const { txid } = await wallet.createAction({
     {
       outpoint: heldItemOutpoint,
       inputDescription: 'Robot #42 1Sat tip',
-      unlockingScript: itemUnlockingScript
-    }
+      unlockingScript: itemUnlockingScript,
+    },
   ],
   outputs: [
     {
       lockingScript: recipientItemScript,
       satoshis: 1,
-      outputDescription: 'Robot #42 transfer'
-    }
-  ]
+      outputDescription: 'Robot #42 transfer',
+    },
+  ],
 });
 ```
 
-The label grammar is exactly `p 1sat input id <rowId>`. Each label must resolve to exactly one held row **and** that row's outpoint must appear in `inputs`, or the call fails with `400 INVALID_P1SAT_SPEND` before the user is ever prompted.
+The label grammar is exactly `p 1sat input id <rowId>`. Each label must resolve to exactly one held row **and** that row's outpoint must appear in `inputs`, or the call fails with `400 INVALID_P1SAT_SPEND` before prompting.
 
-Supply `inputBEEF` for the tip's source transactions. If you send `unlockingScriptLength` instead of a script, you get a staged transaction back and must finish that exact reference with [`signAction`](/brc-wallet/payments#stage-and-sign-an-action) — the wallet does not hold your unlock recipe and never exposes a root private key.
+Supply `inputBEEF` for the tip's source transactions. If you pass `unlockingScriptLength` instead of `unlockingScript`, finish the returned `signableTransaction` with [`signAction`](/brc-wallet/payments#stage-and-sign-an-action).
 
-Covenant-locked tips cannot be spent with a plain P2PKH unlock; the wallet refuses rather than guessing. If a tip has gone missing on chain, that is a wallet-side abandon in HandCash, not something an app resolves with `relinquishOutput`.
+Covenant-locked tips cannot be spent with a plain P2PKH unlock; the wallet refuses rather than guessing. If a tip is missing on chain, the user abandons it in HandCash UI rather than via `relinquishOutput`.
 
 ### Burning
 
-There is no burn method for apps. A burn is a transfer whose output is a protocol-valid terminal spend that your app constructs. Never turn a failed item path into a plain payment.
+There is no burn method for apps. A burn is a transfer whose output is a protocol-valid terminal spend constructed by your app. Never turn a failed item path into a plain payment.
 
 ## Receive an item
 
@@ -189,25 +202,25 @@ const { accepted } = await wallet.internalizeAction({
         customInstructions: JSON.stringify({
           origin: `${originTxid}_${originVout}`,
           name: 'Robot #42',
-          app: 'robot-foundry'
-        })
-      }
-    }
-  ]
+          app: 'robot-foundry',
+        }),
+      },
+    },
+  ],
 });
 ```
 
-`protocol` must be the string `basket insertion`, and the remittance basket is the storage basket `1sat`.
+`protocol` must be `basket insertion`, and `insertionRemittance.basket` is the storage basket `1sat`.
 
 <Warning>
 Keep `insertionRemittance.customInstructions` small — identity fields only. The receive path caps it near 1,000 characters, so a full BRC-150 proof does not fit. The wallet rebuilds and verifies provenance locally instead.
 </Warning>
 
-The wallet validates the transaction before accepting it. Do not tell the sender a delivery succeeded until this call resolves. The user sees a **Receive item** prompt the first time; after that a stored receive grant can carry it.
+The wallet validates the transaction before accepting it. Do not tell the sender a delivery succeeded until this call resolves. The first receive shows a **Receive item** prompt; subsequent receives from the same origin can reuse the stored receive grant.
 
 ## Authenticity
 
-HandCash shows an item as verified only when a complete **BRC-150 v2** proof checks out. The proof is a local object in `customInstructions.provenance`:
+HandCash marks an item as verified only when a complete **BRC-150 v2** proof checks out. The proof is stored locally in `customInstructions.provenance`:
 
 ```typescript
 type Provenance = {
@@ -220,35 +233,35 @@ type Provenance = {
 };
 ```
 
-What the wallet checks: the path starts at the tip and ends at the origin, every hop is an exact parent spend, one-satoshi continuity holds throughout, and the origin carries a valid ordinal envelope.
+The wallet verifies that the path starts at the tip and ends at the origin, every hop is an exact parent spend, one-satoshi continuity holds throughout, and the origin carries a valid ordinal envelope.
 
 | Outcome | What the user sees |
-|---------|--------------------|
+| --- | --- |
 | Complete BRC-150 proof | Verified |
 | Missing or incomplete proof | Unproven, with identity resolved by an indexer |
 
-Two rules matter for app authors. Provenance is **local metadata** — it does not ride along on a P2PKH lock, so a recipient's wallet reconstructs it. And an oversized proof is **omitted, never truncated**: the wallet's cap is 400,000 characters of BEEF, above which the item stays unproven rather than carrying a partial lineage.
+Two rules matter for app authors: provenance is **local metadata** (it does not ride inside a P2PKH lock, so a recipient's wallet reconstructs it), and proofs exceeding 400,000 characters of BEEF are **omitted, never truncated**.
 
 ## Release a row
 
 ```typescript
 await wallet.relinquishOutput({
   basket: 'p 1sat all',
-  output: heldItemOutpoint
+  output: heldItemOutpoint,
 });
 ```
 
-This drops the wallet's record of the output. It is not a burn, it moves no coins, and it prompts as **Release item**. Use `p 1sat all` here: scoped forms that require a tag cannot carry one on this call.
+This drops the wallet's local record of the output (it is not a burn and moves no coins) and prompts as **Release item**. Use `p 1sat all` here because scoped forms that require a tag cannot carry one on `relinquishOutput`.
 
 ## Not available to apps
 
 | Attempt | Result |
-|---------|--------|
+| --- | --- |
 | `listOutputs({ basket: '1sat' })` | `400 USE_P1SAT_SCOPE` |
 | A persistent "all items" grant | Converted to a filtered collection and app ceiling |
 | Auto-pay covering an item mint, send, or release | Always prompts |
 | Wallet-side burn or abandon | HandCash UI only |
-| Market listing and purchase methods | HandCash hosts only, `403 MARKET_ORIGIN_DENIED` |
+| Market listing and purchase methods | Any connected origin. Each write still asks the user. |
 | BRC-156 soft-latch | Removed; authenticity is BRC-150 only |
 
 ## Next steps

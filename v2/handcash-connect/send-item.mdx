@@ -11,7 +11,7 @@ This documentation uses our older SDK (`@handcash/handcash-connect`), but the v3
 
 # Send an Item
 
-Transfer items between HandCash users or to external wallets using the HandCash Connect SDK.
+Transfer items to another HandCash handle. The current cloud route is `POST /v3/wallet/items/send`. It requires `ITEMS_WRITE` and a signed Connect request. Address destinations are refused.
 
 ## Prerequisites
 
@@ -46,16 +46,8 @@ const result = await account.items.transfer({
   ]
 });
 
-// Transfer to an external wallet via address
-const externalResult = await account.items.transfer({
-  destinationsWithOrigins: [
-    {
-      destination: '18jMjdXWXYFNU2waM8wCepTiUzuiQ8gZHt',
-      origins: ['27c02c976adbf0acb212b850ce0c0b1b796de0a646c93304f94f2dc3249cad25_33']
-    }
-  ]
-});
-
+// Address destinations are refused by POST /v3/wallet/items/send.
+// Send to a handle instead.
 console.log('Transaction ID:', result.transactionId);
 ```
 
