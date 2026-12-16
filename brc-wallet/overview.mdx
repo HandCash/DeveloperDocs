@@ -1,6 +1,6 @@
 ---
 title: Overview
-description: Beta developer docs for the HandCash BRC wallet (Desktop + Mobile) — BRC-100 apps, not Connect or Wallet API (WaaS)
+description: Beta developer docs for the HandCash BRC wallet (Desktop and Mobile) over BRC-100
 ---
 
 <Warning>
@@ -17,14 +17,7 @@ These pages are for developers building against the **HandCash BRC wallet** — 
 | **Mobile (Android)** | Capacitor shell with an in-app browser tab (WebView bridge) plus loopback `http://127.0.0.1:3321` for external browsers |
 | **Your app** | Talks to the wallet over the local bridge using `@bsv/sdk` `WalletClient` or plain HTTP |
 
-It is **not** documentation for:
-
-| Product | Docs |
-| --- | --- |
-| **HandCash Connect** (cloud OAuth / `@handcash/sdk`) | [v3 getting started](/v3/getting-started) |
-| **Wallet API (WaaS)** (`/v1/waas/*`) | [Wallet API getting started](/wallet-api/getting-started) |
-
-If your integration uses Connect auth tokens or WaaS access keys, stay in those sections. Switch here when you target the user's **local BRC wallet** (identity key, baskets, `createAction` / `internalizeAction`, multi-coin profiles, and origin-gated permissions).
+This site documents only the **local BRC wallet** (identity key, baskets, `createAction` / `internalizeAction`, multi-coin profiles, and origin-gated permissions). Legacy **HandCash Connect** (cloud OAuth) and **Wallet API (WaaS)** integrations are not covered here — if you are migrating from Connect, see the [Feature map](/brc-wallet/feature-map).
 
 ## Coming from MetaMask, Phantom, or WalletConnect?
 
@@ -53,9 +46,13 @@ If you have built EVM or Solana dApps, the BRC-100 model maps cleanly — with f
 - **[Wallet interactions](/brc-wallet/interactions)** — complete map of app-facing methods and permission tiers
 - **[Payments and actions](/brc-wallet/payments)** — connect, balance, send BSV, stage and sign, receive, history
 - **[Multi-coin and Arc USD](/brc-wallet/multi-coin)** — BRC-214 asset profiles, LTC/BCH/BTC/DOGE, native Arc USD, and unified spending budgets
+- **[Swaps](/brc-wallet/swaps)** — how wallet-side swaps work and what apps should call instead
 - **[Collectables](/brc-wallet/items)** — read inventory, mint, transfer, verify, and receive 1Sat items
-- **[Tokens](/brc-wallet/tokens)** — issue, mint, send, and read BNT tokens and items
-- **[Signing and encryption](/brc-wallet/signing)** — BRC-138 identity proofs, derived keys, signatures, encryption, HMAC, certificates
+- **[Tokens](/brc-wallet/tokens)** — issue, mint, send, and read BNT and IPT tokens
+- **[Handles](/brc-wallet/handles)** — read claimed `$handle` bindings and issue handle certificates
+- **[App-sponsored fees](/brc-wallet/fee-payer)** — current status (disabled; user wallet pays fees)
+- **[Identity proof](/brc-wallet/identity-proof)** — BRC-138 wallet-to-app sign-in flow
+- **[Signing and encryption](/brc-wallet/signing)** — derived keys, signatures, encryption, HMAC, certificates
 - **[Permissions and scopes](/brc-wallet/permissions)** — origins, prompts, auto-pay, scoped baskets, error codes, deadlines
 - **[Local bridge](/brc-wallet/local-bridge)** — Desktop & Mobile loopback transport, discovery, and error handling
 - **[Examples](/brc-wallet/examples)** — live demos and downloadable reference apps

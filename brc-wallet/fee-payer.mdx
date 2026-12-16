@@ -4,18 +4,27 @@ description: 'App-sponsored fee payment is not available to apps. The user walle
 ---
 
 <Warning>
-**Not available.** Do not call a sponsor endpoint from an app, and do not tell users that HandCash will pay their fee.
+**Beta — Not available.** App-sponsored fees are disabled on the HandCash BRC wallet. Do not call a sponsor endpoint from an app, and do not tell users that HandCash will pay their network fee.
 </Warning>
 
-BRC-CLOUD contains an app-sponsored fee payer under `/v1/sponsor/*`. It is switched off (`FEE_PAYER_ENABLED` is false) until the pool is funded and reviewed. HandCash Desktop does not call it. A request to that path returns `503` with `fee-payer-disabled`.
+## Current status
 
-Until that changes:
+BRC-CLOUD includes an internal app-sponsored fee payer under `/v1/sponsor/*`, but it is switched off (`FEE_PAYER_ENABLED` is `false`) until the pool is funded and reviewed. HandCash Desktop and Mobile do not call it, and any direct request returns:
 
-- A BRC-100 payment, item mint, or token action is funded by the user's wallet, including the network fee.
-- Auto-pay covers the payment amount the user approved. It does not move fee payment onto your app.
-- Connect and Payment Requests settle through HandCash cloud. They are separate from this switch.
+```json
+{
+  "status": 503,
+  "error": "fee-payer-disabled"
+}
+```
 
-When the fee payer is enabled, this page will name the endpoints, the app API key, and the fee-only policy. Until then, budget the fee on the paying wallet.
+## What to do today
+
+- **User-funded fees:** Every BRC-100 payment (`createAction`), multi-coin send (`sendCoins`, `sendArcUsd`), item mint, or token action is funded by the user's wallet, including the network fee.
+- **Auto-pay scope:** Auto-pay and BRC-73 `spendingAuthorization` caps cover the payment amount the user approved; they do not shift fee payment onto your app.
+- **Check balance before prompting:** If your app builds transactions that require user funds, handle `400 INSUFFICIENT_FUNDS` and `INSUFFICIENT_OR_STALE_FUNDS` cleanly and let the user top up in HandCash.
+
+When the fee payer is enabled, this page will document the endpoints, app API key registration, and fee-only policy.
 
 ## Next steps
 

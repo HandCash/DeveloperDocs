@@ -1,15 +1,23 @@
 # HandCash Developer Documentation
 
-Mintlify documentation site for HandCash developer products, published at [docs.handcash.io](https://docs.handcash.io).
+Mintlify documentation site for building on the HandCash BRC wallet (HandCash Desktop and Mobile over BRC-100), published at [docs.handcash.io](https://docs.handcash.io).
 
 ## Documentation Sections
 
-- **Get Started** (`introduction.mdx`, `developer-dashboard.mdx`) — Product selection matrix, industry comparisons, and dashboard setup.
-- **BRC Wallet (Beta)** (`brc-wallet/`) — Self-custodial BRC-100 Desktop & Mobile wallet bridge: auth, BSV payments, multi-coin, swaps, Arc USD, 1Sat collectables, BNT and IPT, handles, BRC-138 identity proofs, and permissions. App-sponsored fees are not available.
-- **v3 SDK & Connect** (`v3/`) — `@handcash/sdk` 1.0.2 server-side Connect methods: profile, permissions, balances, pay, payment details, and item inventory. Item creation and account creation use REST.
-- **v2 Legacy Fallbacks** (`v2/handcash-connect/`) — `@handcash/handcash-connect` methods not yet ported to `@handcash/sdk` (item transfers, locking, burning, collections, friends).
-- **API / Payment Requests** (`handcash-pay/`) — Hosted checkout links, QR codes, and payment completion webhooks via `/v3/paymentRequests`.
-- **Wallet API / WaaS** (`wallet-api/`) — Whitelabel embedded wallets via REST `/v1/waas/*`, request signing, custom paymail domains, and fiat/crypto on-ramps.
+- **Get Started** (`introduction.mdx`, `brc-wallet/overview.mdx`, `getting-started.mdx`, `feature-map.mdx`) — What the BRC wallet is, quick start, and Connect migration map.
+- **Payments & Assets (Beta)** (`payments`, `multi-coin`, `swaps`, `items`, `tokens`, `handles`, `fee-payer`) — BSV payments, multi-coin, Arc USD, swaps, 1Sat collectables, BNT/IPT tokens, handles, and fee-payer status.
+- **Identity & Security** (`identity-proof`, `signing`, `permissions`) — BRC-138 identity proofs, signing/encryption, origins, and scoped permissions.
+- **Reference & Examples** (`interactions`, `local-bridge`, `examples`) — Complete method/permission map, loopback transport, and downloadable demos.
+
+Old Connect, Wallet API, and Payment Request URLs redirect to the BRC wallet overview (see `redirects` in `mint.json`).
+
+## Checks
+
+Validate navigation, frontmatter, internal links, and assets before committing:
+
+```bash
+npm run check
+```
 
 ## Local Preview
 

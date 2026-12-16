@@ -1,10 +1,10 @@
 ---
 title: Getting started
-description: Start building against the HandCash BRC wallet (beta) — Desktop / Mobile, not Connect or WaaS
+description: Connect to HandCash Desktop or Mobile over the local BRC-100 bridge and make your first call
 ---
 
 <Warning>
-**Beta — BRC wallet only.** These steps apply to apps that integrate with **HandCash Desktop or Mobile** over [BRC-100](https://brc.dev/100). They do **not** apply to Connect (`authToken` + `@handcash/sdk`) or Wallet API (`/v1/waas/*`).
+**Beta.** These steps apply to apps that integrate with **HandCash Desktop** or **HandCash Mobile (Android)** over [BRC-100](https://brc.dev/100). APIs and permission UX may change while in beta.
 </Warning>
 
 ## Prerequisites
@@ -13,14 +13,9 @@ description: Start building against the HandCash BRC wallet (beta) — Desktop /
 2. A web or native app that can reach the local BRC-100 bridge (`http://127.0.0.1:3321`) or a conforming BRC-100 client (`@bsv/sdk` `WalletClient`).
 3. Familiarity with BRC-100 method names (`createAction`, `listOutputs`, `internalizeAction`, …) from [brc.dev/100](https://brc.dev/100).
 
-## Choose the right HandCash surface
+## Migrating from Connect?
 
-| You need… | Closest equivalent | Use |
-| --- | --- | --- |
-| Existing HandCash **cloud** users authorize your server | OAuth 2.0 + Stripe Connect | [Connect (v3)](/v3/getting-started) |
-| Hosted checkout links & QR codes with webhooks | Stripe Checkout / Payment Links | [Payment Requests](/handcash-pay/manage-payment-request) |
-| Embedded wallets you create for **your** users by email | Privy / Turnkey / Dynamic | [Wallet API (WaaS)](/wallet-api/getting-started) |
-| Talk to the user's **self-custodial BRC wallet** on device | MetaMask / Phantom / EIP-1193 | **This section (BRC wallet)** |
+The BRC wallet talks directly to the user's self-custodial wallet on device — similar to MetaMask / Phantom (EIP-1193), with no `app-id`, `app-secret`, or server-side auth token. If you previously built on HandCash Connect, see the **[Feature map](/brc-wallet/feature-map)** for how each call maps to BRC-100.
 
 ## First connection (Desktop & Android)
 

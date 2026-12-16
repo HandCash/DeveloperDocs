@@ -21,10 +21,6 @@
       "url": "mailto:support@handcash.io"
     }
   ],
-  "topbarCtaButton": {
-    "name": "Developer Dashboard",
-    "url": "https://dashboard.handcash.io"
-  },
   "tabs": [],
   "anchors": [
     {
@@ -43,122 +39,76 @@
       "group": "Get Started",
       "pages": [
         "introduction",
-        "developer-dashboard"
+        "brc-wallet/overview",
+        "brc-wallet/getting-started",
+        "brc-wallet/feature-map"
       ]
     },
     {
-      "group": "BRC wallet (Beta)",
+      "group": "Payments & Assets (Beta)",
       "pages": [
-        "brc-wallet/overview",
-        "brc-wallet/getting-started",
-        "brc-wallet/feature-map",
-        "brc-wallet/interactions",
         "brc-wallet/payments",
         "brc-wallet/multi-coin",
         "brc-wallet/swaps",
         "brc-wallet/items",
         "brc-wallet/tokens",
         "brc-wallet/handles",
-        "brc-wallet/signing",
+        "brc-wallet/fee-payer"
+      ]
+    },
+    {
+      "group": "Identity & Security",
+      "pages": [
         "brc-wallet/identity-proof",
-        "brc-wallet/fee-payer",
-        "brc-wallet/permissions",
+        "brc-wallet/signing",
+        "brc-wallet/permissions"
+      ]
+    },
+    {
+      "group": "Reference & Examples",
+      "pages": [
+        "brc-wallet/interactions",
         "brc-wallet/local-bridge",
         "brc-wallet/examples"
-      ]
-    },
-    {
-      "group": "v3 / Getting Started",
-      "pages": [
-        "v3/getting-started"
-      ]
-    },
-    {
-      "group": "v3 / Connect",
-      "pages": [
-        "v3/connect/authentication",
-        "v3/connect/google-auth-proxy",
-        "v3/connect/user-creation",
-        "v3/connect/profiles"
-      ]
-    },
-    {
-      "group": "v3 / Payments",
-      "pages": [
-        "v3/connect/payments"
-      ]
-    },
-    {
-      "group": "v3 / Items",
-      "pages": [
-        "v3/items/inventory",
-        "v3/items/creation",
-        "v3/items/transfers"
-      ]
-    },
-    {
-      "group": "v3 / Business Wallet",
-      "pages": [
-        "v3/business-wallet/payouts"
-      ]
-    },
-    {
-      "group": "v2 / Item Operations",
-      "pages": [
-        "v2/handcash-connect/send-item",
-        "v2/handcash-connect/manage-items",
-        "v2/handcash-connect/burn-item",
-        "v2/handcash-connect/burn-and-create"
-      ]
-    },
-    {
-      "group": "v2 / Collection Management",
-      "pages": [
-        "v2/handcash-connect/collection-management"
-      ]
-    },
-    {
-      "group": "v2 / Friends",
-      "pages": [
-        "v2/handcash-connect/friends"
-      ]
-    },
-    {
-      "group": "API / Payment Requests",
-      "pages": [
-        "handcash-pay/getting-started",
-        "handcash-pay/manage-payment-request",
-        "handcash-pay/create-payment-request",
-        "handcash-pay/webhooks"
-      ]
-    },
-    {
-      "group": "Wallet API / Whitelabel Services",
-      "pages": [
-        "wallet-api/getting-started",
-        "wallet-api/waas-vs-connect",
-        "wallet-api/create-user-account",
-        "wallet-api/create-authorization-for-existing-account",
-        "wallet-api/request-signing",
-        "wallet-api/manage-wallets",
-        "wallet-api/configure-paymail",
-        "wallet-api/custom-verification-email",
-        "wallet-api/on-ramps"
       ]
     }
   ],
   "redirects": [
     {
       "source": "/beta-brcs/federated-auth-proxy",
-      "destination": "/v3/connect/google-auth-proxy"
+      "destination": "/brc-wallet/overview"
     },
     {
       "source": "/brc-wallet/oauth-storage",
       "destination": "/brc-wallet/overview"
+    },
+    {
+      "source": "/v3/:slug*",
+      "destination": "/brc-wallet/overview"
+    },
+    {
+      "source": "/v2/:slug*",
+      "destination": "/brc-wallet/overview"
+    },
+    {
+      "source": "/wallet-api/:slug*",
+      "destination": "/brc-wallet/overview"
+    },
+    {
+      "source": "/handcash-pay/:slug*",
+      "destination": "/brc-wallet/overview"
+    },
+    {
+      "source": "/useCases/:slug*",
+      "destination": "/brc-wallet/overview"
+    },
+    {
+      "source": "/developer-dashboard",
+      "destination": "/brc-wallet/overview"
     }
   ],
   "footerSocials": {
-    "x": "https://twitter.com/handcashapp",
+    "x": "https://x.com/handcashapp",
     "github": "https://github.com/HandCash",
     "linkedin": "https://www.linkedin.com/company/handcash"
   }

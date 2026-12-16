@@ -1,4 +1,7 @@
 {
+  "scripts": {
+    "check": "node scripts/check-docs.mjs"
+  },
   "dependencies": {
     "@handcash/sdk": "^1.0.2"
   }

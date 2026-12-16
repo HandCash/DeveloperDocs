@@ -22,9 +22,25 @@ A completed direct swap pays 0.33% of one leg. HandCash collects nothing if the 
 
 ## What an app should do
 
-1. Call `listAssetProfiles` after connect.
-2. Receive and send the coin the user already holds. See [Multi-coin and Arc USD](/brc-wallet/multi-coin).
-3. Leave the swap to the user in HandCash.
+1. Call `listAssetProfiles` after `waitForAuthentication` resolves.
+2. Offer payment in the coins the user already holds (see [Multi-coin and Arc USD](/brc-wallet/multi-coin)).
+3. Leave any coin-to-coin conversion to the user inside HandCash.
+
+```typescript
+const BRIDGE = 'http://127.0.0.1:3321'
+
+const res = await fetch(`${BRIDGE}/listAssetProfiles`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: '{}'
+})
+
+if (res.ok) {
+  const { profiles } = await res.json()
+  // Route to createAction (bsv), sendCoins (coin:*), or sendArcUsd (arc-usd)
+  // based on the profiles the wallet advertises.
+}
+```
 
 ## Next steps
 
