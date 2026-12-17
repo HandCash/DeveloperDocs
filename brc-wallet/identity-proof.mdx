@@ -9,6 +9,23 @@ description: 'Sign in a backend with a BRC-138 wallet-to-app identity proof. Clo
 
 A backend learns that this wallet controls a key by asking the wallet to sign a challenge the backend issued. The wallet shows the `purpose` string. The signature is BRC-3 over the canonical challenge bytes.
 
+```mermaid
+sequenceDiagram
+  participant App as App Frontend
+  participant Wallet as HandCash Wallet (BRC-100)
+  participant API as App Backend
+
+  App->>API: 1. GET /api/wallet-challenge
+  API->>API: Store (origin, nonce, issuedAt, expiresAt, purpose)
+  API-->>App: 2. Challenge JSON
+  App->>Wallet: 3. getPublicKey + createSignature (origin-scoped key)
+  Wallet-->>App: 4. Derived publicKey + DER signature
+  App->>Wallet: 5. Optional: read handle via p iptnft / getClaimedCloudHandle
+  App->>API: 6. POST /api/wallet-proof (challenge, publicKey, signature, handle?)
+  API->>API: Rebuild canonical bytes, verify DER signature, consume nonce
+  API-->>App: 7. Authenticated session bound to publicKey
+```
+
 ## Compared to SIWE
 
 | | SIWE (EIP-4361) | HandCash wallet identity proof |
@@ -125,6 +142,13 @@ Bind the derived `publicKey` to the account created by that consumed challenge. 
 ## Identity key vs this proof
 
 `getPublicKey({ identityKey: true })` returns the account identity key, or a pairwise key when the user or the app selected `identityScope: 'pairwise'`. Use that key when you need a wallet identifier. Use the identity-proof key when you need a signature bound to your origin.
+
+## Pairing a handle with sign-in
+
+If your app displays a user's handle after sign-in, anchor the backend account to the verified `publicKey` first — never to a handle string alone, because a user can hold multiple handles or transfer a handle later.
+
+- **Keep the challenge strictly canonical:** The wallet validates the exact 7-field `WalletIdentityChallenge` JSON object and rejects extra properties. Do not add a `handle` property inside the signed challenge.
+- **Present the handle alongside the proof:** After signing the identity proof, read the user's owned handle IPTs via `p iptnft` (with `getClaimedCloudHandle` as a beta fallback; see [Handles](/brc-wallet/handles)). If the user holds multiple handles — from HandCash or other issuers — let them choose which handle to present for your app, then verify its issuer key (`iss`) on your backend before displaying it.
 
 ## Next steps
 

@@ -1,32 +1,168 @@
 ---
 title: App-sponsored fees
-description: 'App-sponsored fee payment is not available to apps. The user wallet pays the network fee.'
+description: 'How apps can pay Bitcoin SV network fees on behalf of their users using standard BRC-100 and @bsv/sdk'
 ---
 
 <Warning>
-**Beta — Not available.** App-sponsored fees are disabled on the HandCash BRC wallet. Do not call a sponsor endpoint from an app, and do not tell users that HandCash will pay their network fee.
+**Beta — Self-hosted pattern.** HandCash does not yet expose a managed fee-payer service or a built-in bridge sponsor method. Apps that want gasless UX sponsor fees from their own backend fee pool using standard `@bsv/sdk` and BRC-100 flows.
 </Warning>
 
-## Current status
+By default, the user's wallet funds every transaction and its sub-cent BSV network fee. When onboarding brand-new users with a zero balance — or covering fees for free mints, votes, or game moves — your app backend can pay the network fee directly without taking custody of the user's keys.
 
-BRC-CLOUD includes an internal app-sponsored fee payer under `/v1/sponsor/*`, but it is switched off (`FEE_PAYER_ENABLED` is `false`) until the pool is funded and reviewed. HandCash Desktop and Mobile do not call it, and any direct request returns:
+## Two sponsorship patterns
 
-```json
-{
-  "status": 503,
-  "error": "fee-payer-disabled"
-}
+Because BSV transactions allow multiple independently signed inputs, you can sponsor fees in two ways depending on whether the user is spending an existing UTXO:
+
+| Pattern | When to use it | User needs BSV? | User wallet calls |
+| --- | --- | --- | --- |
+| **1. Zero-user-input sponsored write** | Free starter collectibles, onboarding rewards, app-authored data writes | No (`0` sats) | `getPublicKey` -> `internalizeAction` |
+| **2. Co-signed sponsored transaction** | User spends their own item, token, or contract input while your app pays the mining fee | No (`0` sats) | `createAction` (`signAndProcess: false`) -> `signAction` |
+
+```mermaid
+sequenceDiagram
+  participant Wallet as User Wallet (BRC-100)
+  participant App as App Frontend
+  participant Sponsor as App Fee-Sponsor Backend
+  participant Net as BSV Network
+
+  Note over Wallet,Net: Pattern 2 - Co-signed Sponsored Transaction
+  App->>Sponsor: 1. POST /sponsor/quote (user inputs, user outputs)
+  Sponsor->>Sponsor: Check quotas + value conservation, lease fee UTXO
+  Sponsor-->>App: 2. leaseId, sponsorInput, sponsorChangeOutput, feeSats
+  App->>Wallet: 3. createAction (signAndProcess: false) + signAction (user inputs only)
+  Wallet-->>App: 4. Partially signed tx (Atomic BEEF)
+  App->>Sponsor: 5. POST /sponsor/sign (leaseId, atomicBeef)
+  Sponsor->>Sponsor: Verify commitment, sign sponsorInput, recycle change UTXO
+  Sponsor->>Net: 6. Broadcast complete transaction
+  Sponsor-->>App: 7. txid + final Atomic BEEF
 ```
 
-## What to do today
+---
 
-- **User-funded fees:** Every BRC-100 payment (`createAction`), multi-coin send (`sendCoins`, `sendArcUsd`), item mint, or token action is funded by the user's wallet, including the network fee.
-- **Auto-pay scope:** Auto-pay and BRC-73 `spendingAuthorization` caps cover the payment amount the user approved; they do not shift fee payment onto your app.
-- **Check balance before prompting:** If your app builds transactions that require user funds, handle `400 INSUFFICIENT_FUNDS` and `INSUFFICIENT_OR_STALE_FUNDS` cleanly and let the user top up in HandCash.
+## Pattern 1: Zero-user-input sponsored write
 
-When the fee payer is enabled, this page will document the endpoints, app API key registration, and fee-only policy.
+When your app creates an output for a user who holds no BSV (such as a welcome collectible or initial balance), the user's wallet does not need to sign any inputs at all:
+
+1. Ask the user's wallet for their public key (`getPublicKey`) and derive a recipient locking script (for example, a one-time [BRC-29](https://brc.dev/29) script).
+2. On your backend, spend one UTXO from your app's funded fee pool, create the user's output plus your sponsor change output, sign with your backend key, and broadcast.
+3. Return the resulting **Atomic BEEF** to your frontend and pass it to `wallet.internalizeAction(...)` so the user's wallet verifies and files the output locally.
+
+```typescript
+// Frontend: request a derived key, ask your backend to mint/fund, then internalize
+const { publicKey: recipientIdentityKey } = await wallet.getPublicKey({ identityKey: true });
+
+const { atomicBeef, derivationPrefix, derivationSuffix, senderIdentityKey } = await fetch(
+  '/api/sponsor/welcome-drop',
+  {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ recipientIdentityKey }),
+  },
+).then((r) => r.json());
+
+await wallet.internalizeAction({
+  tx: atomicBeef,
+  description: 'Welcome reward (fee sponsored by app)',
+  labels: ['welcome-drop'],
+  outputs: [
+    {
+      outputIndex: 0,
+      protocol: 'wallet payment',
+      paymentRemittance: { derivationPrefix, derivationSuffix, senderIdentityKey },
+    },
+  ],
+});
+```
+
+---
+
+## Pattern 2: Co-signed sponsored transaction
+
+When the user must sign an input (such as moving a contract output or 1Sat item) while your backend pays the mining fee, split the transaction into **quote**, **user sign**, and **sponsor co-sign**:
+
+### Step 1: Quote and lease a sponsor UTXO
+
+Your frontend sends the proposed user inputs and user outputs (the transaction skeleton) to your backend. Your backend:
+
+1. Validates **value conservation**: `sum(userOutputs) <= sum(userInputs) + maxOutputSubsidySats` (set `maxOutputSubsidySats = 0` for strict fee-only sponsorship so no client can drain your fee pool into its own outputs).
+2. Estimates the fee from the transaction size and checks your per-tx, per-user, and daily caps.
+3. Atomically **leases** one available UTXO from your fee pool (for example, a 30-second lease so concurrent requests never double-spend the same pool UTXO).
+4. Computes and stores a SHA-256 **skeleton commitment** over `(userInputs, userOutputs, feeSats, sponsorOutpoint)`.
+5. Returns `{ leaseId, sponsorInput, sponsorChangeOutput, feeSats }` to the frontend.
+
+### Step 2: User signs their inputs
+
+Build the transaction containing the user's inputs/outputs plus `sponsorInput` (with `unlockingScriptLength: 107` for a P2PKH sponsor input) and `sponsorChangeOutput`. Use two-step BRC-100 signing (`createAction` with `options: { signAndProcess: false }` and `signAction`) so the user approves and signs only their own inputs.
+
+```typescript
+const quote = await fetch('/api/sponsor/quote', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ userInputs, userOutputs }),
+}).then((r) => r.json());
+
+// Stage the combined skeleton so the user approves and signs their input(s)
+const staged = await wallet.createAction({
+  description: 'Execute sponsored action',
+  inputBEEF: combinedInputBeef,
+  inputs: [
+    ...userInputs,
+    {
+      outpoint: `${quote.sponsorInput.sourceTXID}.${quote.sponsorInput.sourceOutputIndex}`,
+      inputDescription: 'App fee sponsorship input',
+      unlockingScriptLength: 107,
+    },
+  ],
+  outputs: [
+    ...userOutputs,
+    {
+      lockingScript: quote.sponsorChangeOutput.lockingScriptHex,
+      satoshis: quote.sponsorChangeOutput.satoshis,
+      outputDescription: 'App sponsor change',
+    },
+  ],
+  options: { signAndProcess: false },
+});
+```
+
+### Step 3: Verify commitment, co-sign, and broadcast
+
+Send `{ leaseId, atomicBeef }` back to your backend. Before signing the sponsor input, your backend **must**:
+
+1. Confirm the lease is still active and unexpired.
+2. Locate `sponsorInput` and `sponsorChangeOutput` in the returned transaction and confirm their outpoint, locking script, and satoshis match the lease.
+3. Strip the sponsor input and sponsor change output, recompute the **skeleton commitment**, and verify it equals the stored commitment byte for byte.
+4. Re-check value conservation, script allowlists, and that all user inputs carry unlocking scripts.
+5. Sign only `sponsorInputIndex` with your pool key, mark the leased UTXO spent, insert the change UTXO back into your pool, and broadcast.
+
+```typescript
+import { P2PKH, Transaction } from '@bsv/sdk';
+
+// Inside your backend /api/sponsor/sign handler, after verifying lease & commitment:
+const tx = Transaction.fromAtomicBEEF(atomicBeef);
+tx.inputs[sponsorInputIndex].unlockingScriptTemplate = new P2PKH().unlock(sponsorChildKey);
+await tx.sign();
+
+// Mark leased UTXO spent, recycle sponsor change UTXO into the pool, and broadcast
+await broadcast(tx);
+```
+
+---
+
+## Security checklist for app fee pools
+
+- **Enforce strict value conservation:** Default `maxOutputSubsidySats` to `0` so users can never inflate output satoshis to siphon funds from your pool. Only raise it (for example, to `1` satoshi for a sponsored 1-sat collectible) on explicitly allowlisted output scripts.
+- **Commit to the exact skeleton:** Always verify the transaction returned for co-signing has the exact user inputs, user outputs, sponsor input, and sponsor change output you quoted.
+- **Split your fee pool into parallel UTXOs:** Maintain a pool of small pre-split UTXOs (e.g., 10–50 UTXOs of 2,000 sats each) with short leases (30 seconds) and a maximum unconfirmed chain depth (e.g., 20) so concurrent users never block each other.
+- **Apply multi-level quotas:** Cap `maxFeeSatsPerTx`, `maxTxBytes`, per-user daily transactions and satoshis, and overall daily/monthly app spend.
+- **Authenticate requests:** Tie per-user quotas to a verified [BRC-138 wallet identity proof](/brc-wallet/identity-proof) so anonymous callers cannot exhaust your pool.
+
+## Fallback: user-funded fees
+
+If your sponsor budget is exhausted or your app does not need gasless flows, let the user's wallet pay fees directly through standard `createAction`, `sendCoins`, or `sendArcUsd`. Handle `400 INSUFFICIENT_FUNDS` and `INSUFFICIENT_OR_STALE_FUNDS` cleanly and prompt the user to top up in HandCash.
 
 ## Next steps
 
 - [Payments and actions](/brc-wallet/payments)
+- [Wallet identity proof](/brc-wallet/identity-proof)
 - [Permissions and scopes](/brc-wallet/permissions)

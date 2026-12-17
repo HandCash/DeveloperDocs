@@ -1,17 +1,71 @@
 ---
 title: Handles
-description: 'Read the $handle bound to this wallet, and ask the user to issue a handle certificate'
+description: 'How handles work as Issuer-Permissioned Tokens (iptnft), reading multiple handles across issuers, pairing handles with identity sign-in, and issuing handles'
 ---
 
 <Warning>
-**Beta — BRC wallet only.** A handle is a HandCash name. The portable identifier is still the identity key.
+**Beta — BRC wallet only.** Handles are human-readable names backed by cryptographic ownership. The stable, portable root identifier for backend accounts is still the wallet's public key.
 </Warning>
 
-Today a claimed `$handle` is a BRC-169 certificate bound to the wallet identity key. The product treats that handle as a supply-1 issuer-accepted item (`iptnft`). The on-chain tip is not filed yet. Resolve a handle to an identity key through your own directory or the HandCash cloud API. Do not treat a display name as proof.
+## Handles are IPT tokens
 
-## Read the handle this device claimed
+A handle (such as `$alice`) is not a proprietary account string stored in a closed search directory — it is a **supply-1 Issuer-Permissioned Token (`iptnft`)** stored in the wallet's IPT item basket (`iptnft`) and countersigned by its issuing domain or platform.
 
-`getClaimedCloudHandle` is open to any connected app. Feature-detect it. A missing claim returns `null`. If the cloud registry no longer binds that handle to this identity key, the wallet clears the local claim and returns `null`. An offline registry leaves the last verified claim in place.
+This design has two direct consequences for app developers:
+
+1. **A user can own multiple handles.** One wallet may hold several HandCash `$handle`s at the same time — for personal use, gaming personas, or business profiles.
+2. **Handles can come from multiple issuers.** HandCash issues `$handle`s under HandCash's issuer key(s), while other platforms or communities can issue handles in the same `iptnft` format (`kind: 'item'`, `mode: 'countersign'`, `hdl` field, and their own `iss` issuer keys).
+
+```mermaid
+flowchart LR
+  subgraph W["User Wallet - iptnft Basket"]
+    H1["$alice - Issuer: HandCash"]
+    H2["$studio - Issuer: HandCash"]
+    H3["@alice - Issuer: Other Platform"]
+  end
+
+  App["Your App"] -->|"1. Request scoped view: p iptnft all"| Gate["Wallet Permission Prompt"]
+  Gate -->|"2. User selects / approves handles"| W
+  W -->|"3. Return matching iptnft rows + issuer keys"| App
+  App -->|"4. Verify issuer key iss against allowlist"| UI["Display verified handle"]
+```
+
+<Note>
+**Never trust a raw handle string on its own.** Anyone can mint an asset whose `hdl` or `name` field says `$alice`. Always check the token's issuer public key(s) (`iss`) — or verify the handle's issuer certificate — against the issuers your app trusts.
+</Note>
+
+## Reading all handles a user owns
+
+### 1. Portable IPT basket view (`p iptnft`)
+
+Because handles are stored as `iptnft` items, apps discover owned handles across HandCash and third-party issuers using a scoped `listOutputs` view on `p iptnft` (see [Tokens](/brc-wallet/tokens#2-ipt-issuer-permissioned-tokens--countersigned-mode) and [Permissions and scopes](/brc-wallet/permissions#scoped-inventory-views)):
+
+```typescript
+const iptItems = await wallet.listOutputs({
+  basket: 'p iptnft all',
+  includeTags: true,
+  limit: 100,
+  offset: 0,
+});
+
+// Or check high-level asset metadata when available (feature-detect against 404):
+const res = await fetch('http://127.0.0.1:3321/listCountersignedAssets', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', originator: location.host },
+  body: '{}',
+});
+const assets = res.ok ? (await res.json()).assets : [];
+```
+
+When presenting handles in your UI:
+
+- **Filter by trusted issuer(s):** Inspect the asset's issuer identity key(s) (`iss`) so a `$alice` issued by an unknown key is never confused with a HandCash-issued `$alice`.
+- **Support multiple handles:** If a user holds more than one matching handle, let them pick which handle to display or use as their persona in your app rather than assuming a 1-to-1 mapping.
+- **Account for other platforms:** Preserve the issuer / domain alongside the handle label (for example `$alice` from HandCash vs. a handle issued by another platform in the same `iptnft` format).
+
+### 2. Current beta transition: `getClaimedCloudHandle`
+
+During beta, while existing HandCash handles transition from local BRC-169 certificates to filed on-chain `iptnft` tips, the wallet also exposes `getClaimedCloudHandle` for any connected app. Feature-detect it against `404`; a missing claim returns `null`.
 
 ```typescript
 const response = await fetch('http://127.0.0.1:3321/getClaimedCloudHandle', {
@@ -20,14 +74,28 @@ const response = await fetch('http://127.0.0.1:3321/getClaimedCloudHandle', {
   body: '{}',
 });
 const claimed = response.status === 404 ? null : await response.json();
-// claimed is null, or { handle, display, identityKey, claimedAt, certificate }
+// null, or { handle, display, identityKey, claimedAt, certificate }
 ```
 
-`display` is the fully qualified handle. `identityKey` is the account identity key, not a pairwise key.
+If the registry no longer binds that handle to this wallet's identity key, the wallet clears the local claim and returns `null`. An offline registry leaves the last verified claim in place. `display` is the fully qualified handle, and `identityKey` is the account identity key (not a pairwise key).
+
+**Recommended read pattern today:** Read IPT handles via `p iptnft` (for multi-handle and multi-issuer support) and check `getClaimedCloudHandle` as a beta fallback for certificate-backed HandCash handles.
+
+## Handles and signing identity
+
+Most apps want to sign a user in **and** show a human-readable handle right away. Keep the cryptographic identity and the handle cleanly separated:
+
+- **Anchor accounts to the cryptographic key.** Sign the user into your backend with a [BRC-138 wallet identity proof](/brc-wallet/identity-proof) (origin-scoped key) or identify the wallet by its public key. Because handles can be transferred, replaced, or held in multiples, never use a handle string as the sole primary key in your database.
+- **Pair handle selection with sign-in.** After the user approves the identity proof, read the user's handles from `p iptnft` (with `getClaimedCloudHandle` as a beta fallback). If the user holds multiple handles, let them select which handle to associate with their session in your app, and verify the issuer binding on your backend.
+- **Presenting a handle as part of signing identity:** Future wallet UX can allow users to attach a chosen handle proof when approving an identity sign-in so an app learns both the verified key and the user's preferred handle in one flow. Today, keep the [BRC-138 challenge JSON](/brc-wallet/identity-proof#challenge) strictly canonical (no extra fields inside the signed challenge object) and pass the chosen handle or IPT proof alongside the signature payload.
+
+## Resolving a handle to a key
+
+To send a payment or asset to a `$handle` typed by another user, resolve the handle through the issuer's handle directory or your own verified handle index to get the recipient's identity public key, then derive a one-time [BRC-29](https://brc.dev/29) locking script or pass `recipient: identityKey` to `transferBntAsset` / `transferCountersignedAsset`. Do not treat an unverified display name as proof of ownership.
 
 ## Issue a handle
 
-Any connected app may call `issueHandle`. The wallet checks that it is signing with the named identity key, asks the user, and records a single-use grant that expires two minutes after approval. The approval names the handle and the key. It does not show a claim ticket.
+Any connected app may call `issueHandle` to request a HandCash handle for the active wallet. The wallet verifies that it is signing with the named `identityKey`, prompts the user with the handle and key, and records a single-use grant that expires two minutes after approval.
 
 ```typescript
 const issued = await fetch('http://127.0.0.1:3321/issueHandle', {
@@ -47,16 +115,16 @@ const issued = await fetch('http://127.0.0.1:3321/issueHandle', {
 | `403 HANDLE_ISSUE_WRONG_KEY` | This wallet is not signing with that identity key |
 | `403 HANDLE_ISSUE_REFUSED` | The user declined |
 | `409 HANDLE_ISSUE_TAKEN` | The handle is already bound |
-| `403 HANDLE_ISSUE_GRANT_EXPIRED` | The approval expired before the claim finished. Ask again. |
+| `403 HANDLE_ISSUE_GRANT_EXPIRED` | The approval expired before issuance finished — ask again |
 | `403 HANDLE_ISSUE_GRANT_REVOKED` | The user revoked the approval |
-| `403 HANDLE_ISSUE_CHALLENGE_REJECTED` | HandCash rejected the claim challenge |
-| `409 HANDLE_ISSUE_GRANT_USED` | That approval was already used |
-| `502 HANDLE_ISSUE_FAILED` | The claim did not finish |
+| `403 HANDLE_ISSUE_CHALLENGE_REJECTED` | The handle issuer rejected the claim challenge |
+| `409 HANDLE_ISSUE_GRANT_USED` | That single-use approval was already spent |
+| `502 HANDLE_ISSUE_FAILED` | Issuance did not finish; resolve the handle before retrying |
 
-`claimCloudHandle` and `clearClaimedCloudHandle` stay limited to HandCash-certified apps and HandCash hosts. Other origins receive `403 MIGRATION_ORIGIN_DENIED`.
+`claimCloudHandle` and `clearClaimedCloudHandle` remain restricted to HandCash hosts; other origins receive `403 MIGRATION_ORIGIN_DENIED`.
 
 ## Next steps
 
 - [Wallet identity proof](/brc-wallet/identity-proof)
-- [Permissions and scopes](/brc-wallet/permissions)
 - [Tokens](/brc-wallet/tokens)
+- [Permissions and scopes](/brc-wallet/permissions)

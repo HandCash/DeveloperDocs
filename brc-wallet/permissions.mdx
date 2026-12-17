@@ -11,9 +11,25 @@ Three independent gates decide whether a call succeeds:
 
 1. **Origin** — is your app connected at all?
 2. **Action approval** — did the user approve this specific transaction, signature, or disclosure?
-3. **Scoped view** — did the user grant a view of the items, tokens, or catalog you asked for?
+3. **Scoped view** — did the user grant a view of the tokens, collectibles, or catalog you asked for?
 
 A connection grants none of the others, and an item view never implies a token view.
+
+```mermaid
+flowchart TD
+  Req["Incoming BRC-100 Request"] --> G1{"1. Origin connected?"}
+  G1 -->|"No"| E1["401 NOT_AUTHENTICATED / 403 PERMISSION_DENIED"]
+  G1 -->|"Yes"| Kind{"Call category?"}
+  Kind -->|"Connected read"| OK["200 Execute"]
+  Kind -->|"Scoped listOutputs (p ...)"| G3{"3. Matching scoped view grant?"}
+  G3 -->|"Approved"| Filter["Filter outputs to granted ceiling -> 200"]
+  G3 -->|"Declined"| E3["403 TOKEN_VIEW_DENIED / ITEM_VIEW_DENIED"]
+  Kind -->|"Payment / Write / Sign"| G2{"2. Plain payment within Auto-pay / BRC-73 cap?"}
+  G2 -->|"Yes"| OK
+  G2 -->|"No"| Prompt["Interactive user approval prompt"]
+  Prompt -->|"Allow"| OK
+  Prompt -->|"Deny"| E2["403 ACTION_DENIED"]
+```
 
 ## How the wallet identifies your app
 
@@ -97,17 +113,17 @@ Reads of items, tokens, and catalog packs go through permission baskets, not sto
 
 | Basket | Scope | Required tag |
 |--------|-------|--------------|
-| `p 1sat all` | Every collectable the wallet holds | none |
-| `p 1sat collection` | One or more collections | `collection:<id>` |
-| `p 1sat app` | One or more apps | `app:<id>` |
-| `p 1sat creator` | One or more creators | `creator:<id>` |
-| `p 1sat id` | Exact wallet rows | `id:<rowId>` |
-| `p bntnft …` | BNT items, with the same scopes as `p 1sat …` | as for `p 1sat …` |
-| `p bntft all` | Every BNT token | none |
+| `p bntft all` | Every BNT fungible token | none |
 | `p bntft token` | Specific BNT tokens | `bntft:<assetId>` |
 | `p bntft id` | Exact wallet rows | `id:<key>` |
-| `p iptft …` | Issuer-accepted tokens | `all`, `asset`, or `id`, with the matching tag |
-| `p iptnft …` | Issuer-accepted items | `all`, `asset`, `collection`, or `id` |
+| `p bntnft …` | BNT collectibles (`all`, `collection`, `app`, `creator`, `id`) | matching tag for scope |
+| `p iptft …` | Issuer-accepted tokens (`all`, `asset`, `id`) | matching tag for scope |
+| `p iptnft …` | Issuer-accepted collectibles & handles (`all`, `asset`, `collection`, `id`) | matching tag for scope |
+| `p 1sat all` | Every 1Sat collectible the wallet holds | none |
+| `p 1sat collection` | One or more 1Sat collections | `collection:<id>` |
+| `p 1sat app` | One or more apps | `app:<id>` |
+| `p 1sat creator` | One or more creators | `creator:<id>` |
+| `p 1sat id` | Exact 1Sat wallet rows | `id:<rowId>` |
 | `p index read` | A catalog pack's cache | pack resolved from the basket |
 
 Scope tokens are lowercase and exact. Storage baskets (`1sat`, `bntft`, `bntnft`, `iptft`, `iptnft`) are wallet-internal and refused here. A third-party `listOutputs` must name a basket. `default`, `change`, `admin`, and `specOp` return `403 BASKET_ACCESS_DENIED` on the TypeScript bridge. BSV-21 / BRC-162 is not supported: `p bsv21 …` returns `400 UNSUPPORTED_P_BASKET`.
@@ -201,6 +217,6 @@ Build payments on `createAction`, `signAction`, and `internalizeAction`. Those a
 ## Next steps
 
 - [Payments and actions](/brc-wallet/payments)
-- [Collectables](/brc-wallet/items)
 - [Tokens](/brc-wallet/tokens)
+- [Handles](/brc-wallet/handles)
 - [Local bridge](/brc-wallet/local-bridge)

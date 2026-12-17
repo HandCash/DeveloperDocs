@@ -121,7 +121,7 @@ All six payment profiles (`bsv`, `coin:ltc`, `coin:bch`, `coin:btc`, `coin:doge`
 
 - When Auto-pay is enabled, each send is converted to its USD / BSV-satoshi equivalent using cached FX rates and checked against the app's rolling USD window (default `$10 / 24h`) or BRC-73 `spendingAuthorization` monthly satoshi cap.
 - If live/cached FX rates are unavailable for a coin, the wallet fails closed and falls back to an interactive approval prompt.
-- Collectables (`1sat`), BNT tokens (`bntft` / `bntnft`), and experimental Arc wrap/redeem actions are **never** covered by Auto-pay.
+- Tokens and collectibles (`bntft`, `bntnft`, `iptft`, `iptnft`, `1sat`) and experimental Arc wrap/redeem actions are **never** covered by Auto-pay.
 
 ## Experimental Labs features
 

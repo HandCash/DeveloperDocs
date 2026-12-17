@@ -1,6 +1,6 @@
 ---
 title: Feature map
-description: The BRC wallet path to integrate today — auth, payments, items, and BNT tokens — and the Connect feature each call replaces
+description: The BRC wallet path to integrate today — auth, payments, multi-coin, and tokens (BNT, IPT, 1Sat) — and the Connect feature each call replaces
 ---
 
 <Warning>
@@ -18,8 +18,9 @@ Each task page is published as markdown. Hand an agent the `.md` URL, or open it
 | Permissions and errors | [permissions.md](https://docs.handcash.io/brc-wallet/permissions.md) |
 | Payments | [payments.md](https://docs.handcash.io/brc-wallet/payments.md) |
 | Multi-coin & Arc USD | [multi-coin.md](https://docs.handcash.io/brc-wallet/multi-coin.md) |
-| Collectables | [items.md](https://docs.handcash.io/brc-wallet/items.md) |
-| Tokens | [tokens.md](https://docs.handcash.io/brc-wallet/tokens.md) |
+| Tokens & collectibles | [tokens.md](https://docs.handcash.io/brc-wallet/tokens.md) |
+| Handles | [handles.md](https://docs.handcash.io/brc-wallet/handles.md) |
+| App-sponsored fees | [fee-payer.md](https://docs.handcash.io/brc-wallet/fee-payer.md) |
 | Signing | [signing.md](https://docs.handcash.io/brc-wallet/signing.md) |
 | Local bridge | [local-bridge.md](https://docs.handcash.io/brc-wallet/local-bridge.md) |
 | Every method | [interactions.md](https://docs.handcash.io/brc-wallet/interactions.md) |
@@ -51,15 +52,14 @@ Hand these four to a developer integrating today. Each one has HandCash behavior
 | --- | --- | --- |
 | Auth | `isAuthenticated`, then `waitForAuthentication` | The origin is the session. There is no `authToken` and no app secret. |
 | Payments | `createAction`, `signAction`, `abortAction`, `internalizeAction`, `listActions`, `getBalance` | Amounts are satoshis. Auto-pay and the BRC-73 cap cover plain payments only. Retry `CHANGE_CHAINING_REQUIRED`. `getBalance` asks the user. |
-| Items | `listOutputs` on `p 1sat …`, `createAction` into basket `1sat`, `internalizeAction` with `basket insertion` | Always prompts. The app builds the ordinal script. Reads return only what the user granted. The contract is BRC-147, 150, 164, and 165; see [The 1Sat stack](#the-1sat-stack). |
 | Multi-coin | `listAssetProfiles`, `getCoinAddress`, `listCoins`, `sendCoins`, `getArcUsdAddress`, `listArcUsd`, `sendArcUsd` | Feature-detect via `listAssetProfiles` (BRC-214). Covers LTC, BCH, BTC, DOGE (BRC-213) and Circle Arc USD under the same per-origin fiat Auto-pay budget. See [Multi-coin and Arc USD](/brc-wallet/multi-coin). |
-| Tokens | `listBntAssets`, `issueBntAsset`, `mintBntAsset`, `transferBntAsset`; IPT reads on `p iptft …` and `p iptnft …` | HandCash methods: feature-detect. Open and countersigned modes. Apps never write or spend those outputs. BSV-21 / BRC-162 is not supported. See [Tokens](/brc-wallet/tokens). |
+| Tokens & collectibles | BNT (`listBntAssets`, `issueBntAsset`, `mintBntAsset`, `transferBntAsset`), IPT (`p iptft …`, `p iptnft …`, `transferCountersignedAsset`), and 1Sat (`listOutputs` on `p 1sat …`, `createAction` into `1sat`, `internalizeAction`) | Tokens and collectibles share one unified model. Build new assets on BNT or IPT; use 1Sat (BRC-147/150/164/165) for external 1Sat interop. Always prompts. BSV-21 / BRC-162 is not supported. See [Tokens](/brc-wallet/tokens). |
 
 Ordinary signing rides along with auth when a back end needs proof the wallet holds the key: `getPublicKey`, `createSignature`, `verifySignature`, `encrypt`, `decrypt`, `createHmac`, `verifyHmac`. A `createSignature` whose `protocolID` is `[2, 'wallet identity proof']` is checked against the calling origin. Any other protocol is signed as a normal BRC-42 signature.
 
 Two HandCash conveniences are safe behind a `404` check: `getBalance` (the user approves the read) and `getClaimedCloudHandle` (otherwise the identity key). A third-party app must not sum basket `default`.
 
-Leave the rest of this page for later. Certificates, identity discovery, and key-linkage reveals are forwarded to the wallet and have no HandCash proof that a third-party call succeeds. BRC-230 returns `404`. Migration and handle-claim writes return `403` to every other origin. Market methods are open to a connected origin and still prompt. There is no swap method. App-sponsored fees are not available.
+Leave the rest of this page for later. Certificates, identity discovery, and key-linkage reveals are forwarded to the wallet and have no HandCash proof that a third-party call succeeds. BRC-230 returns `404`. Migration and handle-claim writes return `403` to every other origin. Market methods are open to a connected origin and still prompt. There is no swap method. To sponsor user fees from your own backend, see [App-sponsored fees](/brc-wallet/fee-payer).
 
 ## Authentication and identity
 
@@ -67,7 +67,7 @@ Leave the rest of this page for later. Certificates, identity discovery, and key
 | --- | --- | --- |
 | `sdk.getRedirectionUrl()` → user signs in → server keeps the private key | `wallet.isAuthenticated()` then `wallet.waitForAuthentication()` | No redirect and no bearer token. The wallet shows one Authorize prompt for your origin and remembers it per account. |
 | `sdk.getAccountClient(privateKeyHex)` | Nothing | The connection is the origin. Every call carries `originator`; there is no per-user client to construct. |
-| `Connect.getCurrentUserProfile()` → handle, paymail, display name, avatar | `wallet.getPublicKey({ identityKey: true })` | The stable user identity is the identity public key. The handle is a HandCash extension: `getClaimedCloudHandle` on the bridge, feature-detect it. Email and avatar are not exposed. |
+| `Connect.getCurrentUserProfile()` → handle, paymail, display name, avatar | `wallet.getPublicKey({ identityKey: true })` | The stable user identity is the identity public key. Owned handles live as `iptnft` tokens readable via `p iptnft` (with `getClaimedCloudHandle` as a beta fallback; see [Handles](/brc-wallet/handles)). Email and avatar are not exposed. |
 | `Connect.getPermissions()` | Nothing to poll | Grants are per origin and per method group. A call the user has not approved prompts; a refused call returns `403 ACTION_DENIED` or `PERMISSION_DENIED`. |
 | App secret on your server | Nothing | There is no server secret. Your app never holds anything the user did not sign. |
 
@@ -91,7 +91,22 @@ Task page: [Permissions and scopes](/brc-wallet/permissions) · [permissions.md]
 
 Task page: [Payments and actions](/brc-wallet/payments) · [payments.md](https://docs.handcash.io/brc-wallet/payments.md)
 
-## Items (collectables)
+## Tokens and collectibles (BNT, IPT, and 1Sat)
+
+Tokens and collectibles share one unified section on the BRC wallet: **1. BNT** (primary open mode), **2. IPT** (primary countersigned mode, including handles), and **3. 1Sat Ordinals** (interoperability with external 1Sat collections and markets).
+
+### BNT and IPT (primary)
+
+| Connect | BRC wallet | Notes |
+| --- | --- | --- |
+| No fungible token API in Connect; Connect Items for collectibles | `wallet.listBntAssets()` / `listCountersignedAssets()` | Returns open (BNT) and countersigned (IPT) tokens and collectibles with `balance` and `supply`. Output-level reads use `p bntft …`, `p bntnft …`, `p iptft …`, `p iptnft …`; bare storage baskets return `400 USE_TOKEN_SCOPE` or `400 USE_COUNTERSIGNED_SCOPE`. |
+| — | `issueBntAsset({ kind, mode, sym or name, supply, … })` | `kind` is `'token'` (fungible) or `'item'` (supply-1 collectible). `mode` is `'open'` (BNT) or `'countersign'` (IPT, requiring `bcn`, `sil`, and one release). |
+| — | `mintBntAsset({ assetId, amount })` | New units of a token you issued, or of an open-mint token. |
+| — | `transferBntAsset` (BNT) / `transferCountersignedAsset` (IPT) | The recipient is an identity key. Feature-detect `transferCountersignedAsset`. No `internalizeAction` step. |
+| — | Provenance | BNT walks every hop back to deploy with zero trusted party; IPT carries an issuer-checked Extended Format tx. |
+| — | BSV-21 / BRC-162 | Not supported. Requests return `400 ASSET_PROTOCOL_RETIRED` or `400 UNSUPPORTED_P_BASKET`. |
+
+### 1Sat Ordinals (Connect Items migration & interop)
 
 | Connect Items | BRC wallet | Notes |
 | --- | --- | --- |
@@ -109,7 +124,7 @@ Task page: [Payments and actions](/brc-wallet/payments) · [payments.md](https:/
 
 ### The 1Sat stack
 
-"Items" on the BRC wallet is four BRCs riding on `listOutputs`, `createAction`, and `internalizeAction`. The bridge advertises which ones it implements in `oneSat.brcs`, so an app can check before it builds an inscription.
+1Sat on the BRC wallet is four BRCs riding on `listOutputs`, `createAction`, and `internalizeAction`. The bridge advertises which ones it implements in `oneSat.brcs`, so an app can check before it builds an inscription.
 
 | BRC | What it fixes | Where it shows up on the wire |
 | --- | --- | --- |
@@ -118,7 +133,7 @@ Task page: [Payments and actions](/brc-wallet/payments) · [payments.md](https:/
 | BRC-164 | A stable held-row key, `id:<key>`, that names one row without exposing inventory | Stamped on the tags when a tip enters custody; used by `p 1sat id` reads and spend labels |
 | [BRC-165](https://github.com/bsv-blockchain/BRCs/pull/229) | The permission grammar: `p 1sat <scope>` for reads, `p 1sat input id <key>` for spends | `basket` on `listOutputs`; `labels` on `createAction` |
 
-Storage and permission are separate. Held collectables live in `1sat`; your app never names that basket on a read. `listOutputs({ basket: '1sat' })` returns `400 USE_P1SAT_SCOPE`.
+Storage and permission are separate. Held collectibles live in `1sat`; your app never names that basket on a read. `listOutputs({ basket: '1sat' })` returns `400 USE_P1SAT_SCOPE`.
 
 **View rules.** The scope is one of `all`, `collection`, `app`, `creator`, `id`. The value is always a tag, never part of the basket name. A non-`all` scope with no matching tag, a bare `p 1sat`, an unknown scope, or a value embedded in the basket name fails closed. Extra tags narrow a request but cannot widen it: the wallet post-filters to the granted axis even when you send `tagQueryMode: 'any'`. `app:` and `creator:` are different axes. `p 1sat id` with one `id:` tag resolves without a prompt, which makes it the right call for a detail screen.
 
@@ -157,19 +172,6 @@ A view returns tags plus the wallet's `originVerified` verdict. Provenance BEEF 
 ```
 
 `provenanceVerify: ['v2']` means the wallet shows an item as verified only on a complete BRC-150 v2 proof. BRC-156 soft-latch was withdrawn and is not advertised.
-
-Task page: [Collectables](/brc-wallet/items) · [items.md](https://docs.handcash.io/brc-wallet/items.md)
-
-## Tokens (BNT)
-
-| Connect | BRC wallet | Notes |
-| --- | --- | --- |
-| No fungible token API in Connect | `wallet.listBntAssets()` | Every open asset the wallet holds, with `balance` and `supply`. Output-level reads use `p bntft all`, or `p bntft token` with `bntft:<assetId>` tags; `basket: 'bntft'` directly returns `400 USE_TOKEN_SCOPE`. |
-| — | `issueBntAsset({ kind, mode, sym or name, supply, … })` | `mode` is `open` or `countersign`. A countersigned deploy also names `bcn`, `sil`, and one release. The supply policy is fixed at deploy. |
-| — | `mintBntAsset({ assetId, amount })` | New units of a token you issued, or of an open-mint token. |
-| — | `transferBntAsset` for open assets; `transferCountersignedAsset` for IPT on shipping Desktop | The recipient is an identity key. Feature-detect the IPT transfer. No `internalizeAction` step. |
-| — | Provenance | The recipient walks every hop back to the deploy and trusts no indexer or issuer (BRC-255 draft). |
-| — | BSV-21 / BRC-162 | Not supported. Requests return `400 ASSET_PROTOCOL_RETIRED` or `400 UNSUPPORTED_P_BASKET`. |
 
 Task page: [Tokens](/brc-wallet/tokens) · [tokens.md](https://docs.handcash.io/brc-wallet/tokens.md)
 
@@ -213,10 +215,12 @@ Full list with HTTP statuses: [Permissions and scopes](/brc-wallet/permissions) 
 
 Connect grew by adding endpoints: `pay`, then `getItemsInventory`, then `createItemsOrder`, each a new SDK function with its own shape. BRC-100 does not grow that way. The method list is fixed and small; new functionality arrives in three layers, and each layer has a different portability guarantee.
 
-```
-Layer 3  Wallet-specific methods       getBalance, getClaimedCloudHandle, market*, *Bnt* HandCash only, feature-detect
-Layer 2  Protocols carried by Layer 1  BRC-29, 1Sat (147/150/164/165)                 Portable to any wallet that speaks the protocol
-Layer 1  BRC-100 core                  28 methods, getVersion reports the interface    Portable to every BRC-100 wallet
+```mermaid
+flowchart TB
+  L3["Layer 3: HandCash Extensions - getBalance, *Bnt*, *Countersigned*, listAssetProfiles, getClaimedCloudHandle (feature-detect)"]
+  L2["Layer 2: Protocols on Core - BRC-29, BRC-42/43, BRC-62, BRC-73, BNT/IPT, 1Sat 147/150/164/165 (portable where supported)"]
+  L1["Layer 1: BRC-100 Core - 28 methods via WalletClient (portable to every BRC-100 wallet)"]
+  L3 --> L2 --> L1
 ```
 
 ### Layer 1: the core interface

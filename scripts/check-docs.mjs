@@ -56,7 +56,19 @@ for (const f of allFiles) {
   }
 }
 
-// 3. Internal links and hrefs resolve
+// 3. Internal links and hrefs resolve, fences are balanced, and no internal BRC-CLOUD terms appear in prose
+for (const page of navPages) {
+  const filePath = path.join(root, `${page}.mdx`)
+  if (!fs.existsSync(filePath)) continue
+  const raw = fs.readFileSync(filePath, 'utf8')
+  const fenceLines = raw.split('\n').filter((line) => line.startsWith('```'))
+  if (fenceLines.length % 2 !== 0) {
+    errors.push(`Unbalanced code fence in ${page}.mdx`)
+  }
+  if (raw.includes('BRC-CLOUD') || raw.includes('BRC Cloud')) {
+    errors.push(`Internal term (BRC-CLOUD / BRC Cloud) found in ${page}.mdx`)
+  }
+}
 const linkRe = /(?:\[[^\]]*\]\((\/[^)\s#]+)(?:#[^)\s]*)?\)|href="(\/[^"#]+)(?:#[^"]*)?")/g
 for (const page of navPages) {
   const filePath = path.join(root, `${page}.mdx`)

@@ -32,6 +32,13 @@ Do **not** hard-require HTTPS `:2121` if you want to support HandCash Mobile (An
 
 ## Mobile: In-App Tab vs. Chrome (Android)
 
+```mermaid
+flowchart LR
+  DApp["Desktop Browser / Native / CLI"] -->|"HTTP POST 127.0.0.1:3321"| DBridge["HandCash Desktop Bridge"]
+  MTab["Android In-App HandCash Tab"] -->|"WebView Message Channel (no TCP)"| MBridge["HandCash Mobile Bridge"]
+  MChrome["Android External Chrome"] -->|"HTTP POST 127.0.0.1:3321"| MBridge
+```
+
 HandCash Mobile opens connected apps in a tab inside the wallet by default. Keep calling `http://127.0.0.1:3321` exactly as you would from Chrome:
 
 - **Inside a HandCash tab (recommended):** The call never touches a TCP socket — the tab forwards it to the wallet over a WebView message channel, and the WebView (not your page) supplies your origin. There is no app switch and no background process to wake.

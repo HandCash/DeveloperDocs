@@ -50,7 +50,6 @@
         "brc-wallet/payments",
         "brc-wallet/multi-coin",
         "brc-wallet/swaps",
-        "brc-wallet/items",
         "brc-wallet/tokens",
         "brc-wallet/handles",
         "brc-wallet/fee-payer"
@@ -74,6 +73,10 @@
     }
   ],
   "redirects": [
+    {
+      "source": "/brc-wallet/items",
+      "destination": "/brc-wallet/tokens"
+    },
     {
       "source": "/beta-brcs/federated-auth-proxy",
       "destination": "/brc-wallet/overview"

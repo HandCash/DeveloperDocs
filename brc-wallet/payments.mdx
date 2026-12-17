@@ -21,6 +21,21 @@ description: 'Connect to the BRC wallet, read balance, send BSV, stage transacti
 Need **LTC, BCH, BTC, DOGE, or Circle Arc USD** in addition to BSV? See **[Multi-coin and Arc USD](/brc-wallet/multi-coin)** — all six share the same per-origin fiat Auto-pay budget.
 </Tip>
 
+```mermaid
+sequenceDiagram
+  participant App as Your App
+  participant Wallet as HandCash Wallet
+  participant Net as BSV Network
+  participant Payee as Recipient Wallet
+
+  App->>Wallet: 1. createAction (outputs, description, labels)
+  Wallet->>Wallet: Check Auto-pay / BRC-73 cap or show prompt
+  Wallet->>Net: 2. Select UTXOs, sign & broadcast
+  Wallet-->>App: 3. txid + Atomic BEEF
+  App->>Payee: 4. Deliver Atomic BEEF + BRC-29 remittance
+  Payee->>Payee: 5. internalizeAction (verify SPV & promote UTXO)
+```
+
 ## Setup
 
 ```bash
@@ -209,7 +224,7 @@ Every error code and HTTP status is listed in [Permissions and scopes](/brc-wall
 ## Next steps
 
 - [Multi-coin and Arc USD](/brc-wallet/multi-coin)
-- [Collectables](/brc-wallet/items)
 - [Tokens](/brc-wallet/tokens)
+- [App-sponsored fees](/brc-wallet/fee-payer)
 - [Signing and encryption](/brc-wallet/signing)
 - [Permissions and scopes](/brc-wallet/permissions)

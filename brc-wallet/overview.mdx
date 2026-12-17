@@ -30,9 +30,17 @@ If you have built EVM or Solana dApps, the BRC-100 model maps cleanly — with f
 | **Sign-in proof** | SIWE (EIP-4361) `personal_sign` | **BRC-138** Wallet-to-App Identity Proof via `getPublicKey` + `createSignature` with origin-bound key derivation |
 | **Spending limits** | ERC-20 `approve()` allowances or session keys | User-controlled **Auto-pay** + web manifest **BRC-73** `spendingAuthorization` monthly cap shared across BSV, native coins, and Arc USD |
 | **State & verification** | Trusts JSON-RPC nodes (Infura/Alchemy) and third-party NFT indexers | Self-verifying **Atomic BEEF** (BRC-62) SPV proofs, local header chains for BTC/LTC/BCH/DOGE, and BRC-150 item lineage |
-| **Assets & tokens** | Smart contracts (ERC-20, ERC-721, SPL) | UTXO protocols: **1Sat** collectables (BRC-147/150), **BNT** and **IPT** tokens, native UTXO coins (BRC-213), and Circle **Arc USD**. Swaps stay in the wallet UI. |
+| **Assets & tokens** | Smart contracts (ERC-20, ERC-721, SPL) | UTXO protocols: **BNT** (open) and **IPT** (countersigned) tokens & collectibles, **1Sat** ordinals (BRC-147/150), native UTXO coins (BRC-213), and Circle **Arc USD**. Swaps stay in the wallet UI. |
 
 ## Mental model
+
+```mermaid
+flowchart LR
+  App["Your App (Web / Native / Mobile Tab)"] -->|"BRC-100 over 127.0.0.1:3321 or WebView"| Bridge["HandCash Local Bridge"]
+  Bridge --> Gates["Origin, Approval & Scoped View Gates"]
+  Gates --> Keys["Local Keys & Baskets (BSV, Multi-Coin, BNT / IPT / 1Sat)"]
+  Keys --> Net["BSV, UTXO Coins, Arc EVM & Peer Messagebox"]
+```
 
 - The user holds keys locally in HandCash Desktop or Mobile. There is no `app-id` or `app-secret`.
 - Your app requests wallet methods over **BRC-100** and is identified by its web **origin**.
@@ -41,16 +49,15 @@ If you have built EVM or Solana dApps, the BRC-100 model maps cleanly — with f
 
 ## In this section
 
-- **[Feature map](/brc-wallet/feature-map)** — what to integrate today (auth, payments, multi-coin, items, BNT tokens), and the Connect call each replaces ([feature-map.md](https://docs.handcash.io/brc-wallet/feature-map.md))
+- **[Feature map](/brc-wallet/feature-map)** — what to integrate today (auth, payments, multi-coin, tokens & collectibles), and the Connect call each replaces ([feature-map.md](https://docs.handcash.io/brc-wallet/feature-map.md))
 - **[Getting started](/brc-wallet/getting-started)** — prerequisites, first connection, and choosing the right surface
 - **[Wallet interactions](/brc-wallet/interactions)** — complete map of app-facing methods and permission tiers
 - **[Payments and actions](/brc-wallet/payments)** — connect, balance, send BSV, stage and sign, receive, history
 - **[Multi-coin and Arc USD](/brc-wallet/multi-coin)** — BRC-214 asset profiles, LTC/BCH/BTC/DOGE, native Arc USD, and unified spending budgets
 - **[Swaps](/brc-wallet/swaps)** — how wallet-side swaps work and what apps should call instead
-- **[Collectables](/brc-wallet/items)** — read inventory, mint, transfer, verify, and receive 1Sat items
-- **[Tokens](/brc-wallet/tokens)** — issue, mint, send, and read BNT and IPT tokens
-- **[Handles](/brc-wallet/handles)** — read claimed `$handle` bindings and issue handle certificates
-- **[App-sponsored fees](/brc-wallet/fee-payer)** — current status (disabled; user wallet pays fees)
+- **[Tokens](/brc-wallet/tokens)** — fungible tokens and collectibles across BNT (open), IPT (countersigned), and 1Sat ordinals
+- **[Handles](/brc-wallet/handles)** — multi-handle / multi-issuer `iptnft` ownership, pairing handles with identity sign-in, and issuing handles
+- **[App-sponsored fees](/brc-wallet/fee-payer)** — how apps sponsor Bitcoin SV network fees for users with `@bsv/sdk` and BRC-100
 - **[Identity proof](/brc-wallet/identity-proof)** — BRC-138 wallet-to-app sign-in flow
 - **[Signing and encryption](/brc-wallet/signing)** — derived keys, signatures, encryption, HMAC, certificates
 - **[Permissions and scopes](/brc-wallet/permissions)** — origins, prompts, auto-pay, scoped baskets, error codes, deadlines

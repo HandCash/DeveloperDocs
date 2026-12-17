@@ -1,42 +1,74 @@
 ---
 title: Tokens
-description: 'Issue, mint, send, and read BNT and IPT assets with the BRC wallet'
+description: 'Issue, mint, send, receive, and read fungible tokens and collectibles (BNT, IPT, and 1Sat) with the HandCash BRC wallet'
 ---
 
 <Warning>
-**Beta — BRC wallet only.** Desktop / Mobile over [BRC-100](https://brc.dev/100). Feature-detect these methods. They are not part of core BRC-100.
+**Beta — BRC wallet only.** Desktop and Mobile (Android) over [BRC-100](https://brc.dev/100). BNT and IPT methods are HandCash extensions — feature-detect them against `404`.
 </Warning>
 
-## The model
+In the HandCash BRC wallet, **fungible tokens and collectibles are the same asset model**. A fungible token carries a supply of units; a collectible (item) is simply a supply-1 token with media or metadata. Every token and collectible lives directly in the user's wallet as a UTXO, and apps read holdings through user-approved scoped views rather than scanning the entire wallet.
 
-HandCash tokens use two modes. The mode is fixed at deploy.
+## Three token types
 
-| Mode | What moves the output | Filing |
-| --- | --- | --- |
-| Open (`bnt`, BRC-255 draft) | The holder's signature. The recipient checks every hop back to the deploy. | Tokens in `bntft`, items in `bntnft` |
-| Countersigned (`ipt`) | The issuer accepts the transfer. | Tokens in `iptft`, items in `iptnft` |
+HandCash supports three token formats, listed in order of priority for new integrations:
 
-| Concept | Value |
-| --- | --- |
-| Asset id | 40 hex characters, fixed at deploy |
-| Kind | `token` (fungible) or `item` (supply 1) |
-| Amount | A whole number of base units, as a string. Apply `dec` only for display. |
+1. **BNT (Bitcoin Native Tokens — Open mode):** The primary format for open fungible tokens (`bntft`) and collectibles (`bntnft`). The holder's signature alone moves an output, and recipients verify every hop back to the deploy transaction with no trusted third party.
+2. **IPT (Issuer-Permissioned Tokens — Countersigned mode):** The primary format for issuer-governed fungible tokens (`iptft`) and collectibles (`iptnft`) — including [handles](/brc-wallet/handles), regulated assets, and controlled game economies. The issuer countersigns every transfer, backed by an on-chain liveness beacon and custodian release if the issuer goes silent.
+3. **1Sat Ordinals (`1sat`):** Supported as an interoperability format for existing 1Sat ordinal collections and marketplaces (BRC-147, BRC-150, BRC-164, BRC-165). Use BNT or IPT for new HandCash tokens and collectibles; use 1Sat when interoperating with external 1Sat wallets and markets.
 
-Apps ask the wallet to issue, mint, and transfer. Apps never write, spend, or relinquish these outputs with `createAction`.
+```mermaid
+flowchart TD
+  A["HandCash Tokens & Collectibles"] --> B["1. BNT - Open Mode"]
+  A --> C["2. IPT - Countersigned Mode"]
+  A --> D["3. 1Sat Ordinals - Interop"]
+
+  B --> B1["Fungible: bntft / Collectible: bntnft"]
+  B1 --> B2["Moved by holder signature; recipient walks proof to deploy"]
+
+  C --> C1["Fungible: iptft / Collectible: iptnft"]
+  C1 --> C2["Moved by holder + issuer countersignature; beacon + release"]
+
+  D --> D1["Collectibles only: 1sat basket"]
+  D1 --> D2["Moved by app createAction; BRC-150 v2 lineage proof"]
+```
+
+| Aspect | 1. BNT (Open) | 2. IPT (Countersigned) | 3. 1Sat Ordinals |
+| --- | --- | --- | --- |
+| **Role** | Primary open tokens & collectibles | Primary issuer-controlled tokens, collectibles & handles | External collectible interop |
+| **Baskets (internal)** | `bntft` (fungible), `bntnft` (supply-1 items) | `iptft` (fungible), `iptnft` (supply-1 items) | `1sat` (1-satoshi collectibles) |
+| **App view baskets** | `p bntft ...`, `p bntnft ...` | `p iptft ...`, `p iptnft ...` | `p 1sat ...` |
+| **Who authorizes transfer** | Holder only | Holder + issuer countersignature (or custodian release) | Holder (app constructs script, wallet signs) |
+| **Verification** | Recipient walks proof back to deploy | Single Extended Format tx checked by issuer | BRC-150 v2 tip-to-origin proof |
+| **App write path** | `issueBntAsset`, `mintBntAsset`, `transferBntAsset` | `issueBntAsset` (`mode: 'countersign'`), `mintBntAsset`, `transferCountersignedAsset` | `createAction` into `1sat`, `internalizeAction` (`basket insertion`) |
+| **Auto-pay eligible?** | Never — always prompts | Never — always prompts | Never — always prompts |
 
 <Note>
-BSV-21 / BRC-162 tokens are not supported. Requests that name the `bsv21` basket, carry `bsv21` tags, or contain a BRC-162 lock return `400 ASSET_PROTOCOL_RETIRED`, and `p bsv21 …` baskets return `400 UNSUPPORTED_P_BASKET`.
+**BSV-21 / BRC-162 is not supported.** Requests naming the `bsv21` basket, carrying `bsv21` tags, or containing a BRC-162 lock return `400 ASSET_PROTOCOL_RETIRED`, and `p bsv21 ...` baskets return `400 UNSUPPORTED_P_BASKET`.
 </Note>
 
-## Compared to ERC-20 and ERC-721
+### Compared to ERC-20, ERC-721, and Metaplex
 
-| | ERC-20 / ERC-721 | HandCash BNT / IPT |
+| Concept | ERC-20 / ERC-721 / Metaplex | HandCash BRC Wallet |
 | --- | --- | --- |
-| Contract | Your contract on a chain the wallet switched to | The wallet deploys and files the asset. There is no contract address to approve. |
-| Balance read | `balanceOf` on an RPC | `listBntAssets`, or a scoped `listOutputs` view the user granted |
-| Transfer | The app submits a transaction the user signs | `transferBntAsset` for open assets. The user approves. Auto-pay never covers it. |
+| **Ownership** | Contract ledger mapping `(id -> owner)` on a chosen chain | Unspent UTXOs held directly in the user's wallet baskets |
+| **Reading holdings** | Public RPC or indexer sees every asset in the wallet | Scoped permission views (`p bntft ...`, `p iptnft ...`, `p 1sat ...`) expose only what the user approves |
+| **Authenticity** | Trust contract address via RPC node | Local proof verification (BNT deploy walk, IPT issuer signature, or BRC-150 v2 lineage) |
+| **Fees** | Variable L1 gas / priority fees | Sub-cent BSV transaction fee |
 
-## Read holdings
+---
+
+## 1. BNT (Bitcoin Native Tokens — Open mode)
+
+BNT (BRC-255 draft) is the primary open token format. Its mode (`open`) and kind (`token` for fungible, `item` for supply-1 collectibles) are fixed at deploy and never change. Apps ask the wallet to issue, mint, and transfer BNT assets — apps never write, spend, or relinquish `bntft` or `bntnft` outputs directly with `createAction`.
+
+| Field | Rule |
+| --- | --- |
+| **Asset ID** | 40 hex characters, fixed at deploy |
+| **Kind** | `token` (fungible, filed in `bntft`) or `item` (supply 1, filed in `bntnft`) |
+| **Amount** | Whole number of base units as a string; apply `dec` only for display |
+
+### Read BNT holdings
 
 `listBntAssets` returns the open and countersigned assets this wallet holds:
 
@@ -49,25 +81,24 @@ const { assets } = await fetch('http://127.0.0.1:3321/listBntAssets', {
 // [{ assetId, kind, mode, sym, name, dec, issuers, balance, outputs, authority, deploy, imageUrl, supply }]
 ```
 
-Shipping Desktop also answers `listCountersignedAssets` with IPT phase and issuer status. Feature-detect it.
+For output-level reads, use a scoped view basket with `listOutputs`. Token views and item views are separate grants (`403 TOKEN_VIEW_DENIED` or `403 ITEM_VIEW_DENIED` if declined):
 
-Output reads use a view basket. Token view and item view are separate grants. A denied prompt returns `403 TOKEN_VIEW_DENIED`. A denied IPT view on Desktop returns `403 COUNTERSIGNED_VIEW_DENIED`.
+| Basket | Scope | Required tag |
+| --- | --- | --- |
+| `p bntft all` | All open fungible tokens | none |
+| `p bntft token` | Specific fungible tokens | `bntft:<assetId>` |
+| `p bntft id` | Exact wallet rows | `id:<key>` |
+| `p bntnft all` | All open collectibles | none |
+| `p bntnft collection` | One or more collections | `collection:<id>` |
+| `p bntnft app` | One or more apps | `app:<id>` |
+| `p bntnft creator` | One or more creators | `creator:<id>` |
+| `p bntnft id` | Exact wallet rows | `id:<key>` |
 
-| Basket | Required tag |
-| --- | --- |
-| `p bntft all` | none |
-| `p bntft token` | `bntft:<assetId>` |
-| `p bntft id` | `id:<key>` |
-| `p iptft all` | none |
-| `p iptft asset` | the asset id tag the wallet returns on the row |
-| `p iptnft …` | same scopes as `p 1sat …`, including `collection` |
-
-Open items are also readable with `p bntnft …`. See [Collectables](/brc-wallet/items).
-
-## Issue
+### Issue a BNT token or collectible
 
 ```typescript
-const issued = await fetch('http://127.0.0.1:3321/issueBntAsset', {
+// Fungible token (mode defaults to 'open')
+const token = await fetch('http://127.0.0.1:3321/issueBntAsset', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', originator: location.host },
   body: JSON.stringify({
@@ -79,28 +110,18 @@ const issued = await fetch('http://127.0.0.1:3321/issueBntAsset', {
 }).then((r) => r.json());
 ```
 
-`mode` defaults to `open`. Pass `mode: 'countersign'` to deploy an IPT. A countersigned deploy also needs:
-
-| Field | Rule |
-| --- | --- |
-| `bcn` | Beacon outpoint, `txid_vout` |
-| `sil` | Silence period in seconds, at least the wallet minimum |
-| `rel` or `relk` | Exactly one release: a 20-byte hash `rel`, or 1 to 5 release keys `relk` with threshold `k` |
-| `iss` | Optional issuer keys. Default is this wallet's identity key. |
-| `m` | Optional issuer threshold. Must be a majority of `iss`. |
-
-A token needs `sym`. An item needs `name`, has supply 1, and may carry `content` and a `collection`.
+A fungible token requires `sym`. A collectible (`kind: 'item'`) requires `name`, has supply `1`, and may carry `content` and a `collection`.
 
 Supply policy is fixed at deploy:
 
-| Policy | Arguments | Minting |
+| Policy | Arguments | Minting behavior |
 | --- | --- | --- |
-| Fixed | no `auth`, `max`, or `size` | refused with `fixed-supply` |
-| Open | `auth: true` | any amount |
-| Capped | `max` and/or `size` | up to the cap, then `over-cap` |
-| Open mint | `openMint: { count, amount }` on a token | anyone, `amount` units at a time, `count` times |
+| **Fixed** | No `auth`, `max`, or `size` | Refused with `fixed-supply` |
+| **Open** | `auth: true` | Issuer may mint any amount |
+| **Capped** | `max` (units) and/or `size` (collection members) | Up to the cap, then `over-cap` |
+| **Open mint** | `openMint: { count, amount }` on a token | Anyone may mint `amount` units at a time, up to `count` times |
 
-## Mint
+### Mint additional units
 
 ```typescript
 await fetch('http://127.0.0.1:3321/mintBntAsset', {
@@ -110,9 +131,9 @@ await fetch('http://127.0.0.1:3321/mintBntAsset', {
 });
 ```
 
-Mint works for an open or countersigned asset this wallet can authorize. For an open-mint token you do not issue, pass `deploy` (`txid_vout`) when this wallet has never seen the asset.
+Mint works for any asset this wallet can authorize. For an open-mint token you did not issue, pass `deploy` (`txid_vout`) if this wallet has never seen the asset.
 
-## Send
+### Send a BNT asset
 
 ```typescript
 await fetch('http://127.0.0.1:3321/transferBntAsset', {
@@ -126,23 +147,234 @@ await fetch('http://127.0.0.1:3321/transferBntAsset', {
 });
 ```
 
-The recipient is an identity key. For an open asset, the wallet delivers the transfer and its proof, and the recipient's wallet checks it before filing. There is no `internalizeAction` step.
+`recipient` is an identity public key. The wallet delivers the transfer and its proof package to the recipient, whose wallet walks and verifies the proof before filing. There is no `internalizeAction` step.
 
-A countersigned transfer needs the issuer's acceptance. On shipping Desktop, call `transferCountersignedAsset` with the same `assetId`, `recipient`, and `amount`. Feature-detect it. The TypeScript bridge refuses a countersigned source on `transferBntAsset` because that path cannot add the issuer signatures. If the call fails, the user can still send the asset from HandCash. Do not spend an `iptft` or `iptnft` output with `createAction`.
+---
+
+## 2. IPT (Issuer-Permissioned Tokens — Countersigned mode)
+
+IPT (countersigned mode) shares the same fungible (`iptft`) and supply-1 collectible (`iptnft`) model as BNT, with one key difference: **the issuer countersigns every transfer**. Because the issuer checks history before signing, transfer proofs stay compact (~0.8 KB single Extended Format transaction) while allowing issuers to enforce transfer rules, compliance, or domain policies. [Handles](/brc-wallet/handles) are supply-1 `iptnft` collectibles.
+
+To protect holders if an issuer disappears, every countersigned deploy declares a **liveness beacon** (`bcn`), a **silence period** (`sil`), and a **custodian release** (`rel` or `relk`) that lets holders move assets unilaterally if the issuer stops updating its beacon.
+
+### Deploy an IPT asset
+
+Call `issueBntAsset` with `mode: 'countersign'` and the issuer/beacon fields:
+
+| Field | Rule |
+| --- | --- |
+| `mode` | `'countersign'` |
+| `bcn` | Beacon outpoint, `txid_vout` |
+| `sil` | Silence period in seconds (at least the wallet minimum, 7 days / `604800`s) |
+| `rel` or `relk` | Exactly one release: a 20-byte hash `rel`, or 1–5 release keys `relk` with threshold `k` |
+| `iss` | Optional issuer identity keys (defaults to this wallet's identity key) |
+| `m` | Optional issuer threshold (must be a majority of `iss`) |
+
+### Read IPT holdings
+
+Shipping Desktop exposes `listCountersignedAssets` (feature-detect against `404`), returning IPT phase and issuer status alongside `listBntAssets`.
+
+For output-level reads, use scoped IPT view baskets. Each profile (`iptft` and `iptnft`) has its own view grant (`403 COUNTERSIGNED_VIEW_DENIED` if declined):
+
+| Basket | Scope | Required tag |
+| --- | --- | --- |
+| `p iptft all` | All countersigned fungible tokens | none |
+| `p iptft asset` | Specific countersigned tokens | `iptft:<assetId>` |
+| `p iptft id` | Exact wallet rows | `id:<key>` |
+| `p iptnft all` | All countersigned collectibles (including IPT handles) | none |
+| `p iptnft asset` | Specific countersigned items | `iptnft:<assetId>` |
+| `p iptnft collection` | One or more collections | `collection:<id>` |
+| `p iptnft id` | Exact wallet rows | `id:<key>` |
+
+### Transfer an IPT asset
+
+A countersigned transfer requires the issuer's acceptance. On shipping Desktop, call `transferCountersignedAsset` (feature-detect against `404`) with `{ assetId, recipient, amount }`. Do not pass a countersigned asset to `transferBntAsset` and never spend an `iptft` or `iptnft` output with `createAction` (`COUNTERSIGNED_WALLET_ONLY`).
+
+---
+
+## 3. 1Sat Ordinals
+
+1Sat Ordinals are HandCash's third token format, maintained for compatibility with external 1Sat collectibles, wallets, and marketplaces. Unlike BNT and IPT (where the wallet builds and signs asset transfers from high-level methods), a 1Sat collectible is a **one-satoshi ordinal output** in storage basket `1sat` whose inscription script is constructed by your app and funded/signed through standard BRC-100 `createAction` and `internalizeAction`.
+
+Your app addresses a 1Sat collectible three ways depending on the operation:
+
+| Concept | Value | Used for |
+| --- | --- | --- |
+| **Origin** | Genesis outpoint, `<txid>_0` | Stable identity of the item across owners |
+| **Tip** | Current unspent one-satoshi outpoint | Output spent by a transfer |
+| **Row id** | Wallet-assigned key, tag `id:<key>` | Naming one held row in exact reads and spends |
+
+### Read 1Sat inventory
+
+Reads use scoped permission baskets (`p 1sat <scope>`), never the internal storage basket `1sat`:
+
+| Basket | Required tag |
+| --- | --- |
+| `p 1sat all` | none |
+| `p 1sat collection` | `collection:<id>` |
+| `p 1sat app` | `app:<id>` |
+| `p 1sat creator` | `creator:<id>` |
+| `p 1sat id` | `id:<rowId>` |
+
+<Note>
+**`includeCustomInstructions` rule:** Broad inventory reads (`all`, `collection`, `app`, `creator`) return tags and `originVerified` and force `includeCustomInstructions` **off** so large BRC-150 provenance BEEF blobs never bloat list responses. Pass `includeCustomInstructions: true` only on exact-row `p 1sat id` lookups.
+</Note>
+
+```typescript
+// List one collection
+const robots = await wallet.listOutputs({
+  basket: 'p 1sat collection',
+  tags: ['collection:robots'],
+  tagQueryMode: 'all',
+  includeTags: true,
+  limit: 50,
+});
+
+// Fetch one exact row silently (no prompt) with customInstructions and transaction
+const detail = await wallet.listOutputs({
+  basket: 'p 1sat id',
+  tags: [`id:${rowId}`],
+  tagQueryMode: 'all',
+  includeCustomInstructions: true,
+  include: 'entire transactions',
+  limit: 1,
+});
+```
+
+`totalOutputs` reflects only what the user's grant exposes, not the wallet's full holdings. Third-party apps never receive a persistent `all` grant; requesting `p 1sat all` resolves to a filtered grant over the collections and apps the user approves.
+
+### 1Sat tags and `customInstructions`
+
+| Tag | Meaning | Written by |
+| --- | --- | --- |
+| `ordinal` | Protocol marker | Your app; wallet adds it on imports |
+| `origin:<txid>.<vout>` | Genesis outpoint | Your app |
+| `name:<text>` | Display name shown in prompts | Your app |
+| `app:<id>` | Owning app (up to 40 chars) | Your app |
+| `collection:<id>` | Collection (up to 80 chars) | Your app |
+| `creator:<id>` | Creator (view filter axis only) | Your app |
+| `content:<outpoint>` | Shared media output for derivative items | Your app |
+| `id:<key>` | Held-row key | **The wallet**, unless supplied |
+
+An item with none of `name`, `app`, `collection`, `content`, or `id` is invisible to third-party apps. In `customInstructions` (JSON string), the wallet reads `origin` (`<txid>_<vout>`), `name`, `app`, `collectionId`, `content`, `creator`, and wallet-written `provenance`.
+
+### Mint a 1Sat collectible
+
+A mint is a `createAction` with **no inputs** and at least one 1-satoshi output filed into basket `1sat`:
+
+```typescript
+const { txid } = await wallet.createAction({
+  description: 'Mint Robot #42',
+  labels: ['1sat', 'item', 'app:robot-foundry'],
+  outputs: [
+    {
+      lockingScript: ordinalInscriptionScript,
+      satoshis: 1,
+      outputDescription: 'Robot #42 collectible',
+      basket: '1sat',
+      tags: ['ordinal', 'app:robot-foundry', 'collection:robots', 'name:Robot #42'],
+      customInstructions: JSON.stringify({
+        name: 'Robot #42',
+        app: 'robot-foundry',
+        collectionId: 'robots',
+        mediaType: 'image/png',
+      }),
+    },
+  ],
+});
+```
+
+The user sees a **Mint item** prompt showing your description and `name:` tag. Baskets and tags index the item; validate the inscription script against the 1Sat protocol before sending.
+
+### Transfer a 1Sat collectible
+
+Spend the held tip and name the exact row with a `p 1sat input id <rowId>` spend label:
+
+```typescript
+const { txid } = await wallet.createAction({
+  description: 'Send Robot #42',
+  labels: ['1sat', 'send-collectable', `p 1sat input id ${rowId}`],
+  inputBEEF: itemInputBeef,
+  inputs: [
+    {
+      outpoint: heldItemOutpoint,
+      inputDescription: 'Robot #42 1Sat tip',
+      unlockingScript: itemUnlockingScript,
+    },
+  ],
+  outputs: [
+    {
+      lockingScript: recipientItemScript,
+      satoshis: 1,
+      outputDescription: 'Robot #42 transfer',
+    },
+  ],
+});
+```
+
+Each spend label must resolve to exactly one held row **and** its outpoint must appear in `inputs`, or the call fails with `400 INVALID_P1SAT_SPEND` before prompting. If you pass `unlockingScriptLength` instead of `unlockingScript`, finish the returned `signableTransaction` with [`signAction`](/brc-wallet/payments#stage-and-sign-an-action).
+
+There is no app burn method; a burn is a transfer whose output is a protocol-valid terminal spend constructed by your app.
+
+### Receive a 1Sat collectible
+
+```typescript
+const { accepted } = await wallet.internalizeAction({
+  tx: atomicBeef,
+  description: 'Receive Robot #42',
+  labels: ['1sat', 'receive-collectable'],
+  outputs: [
+    {
+      outputIndex: 0,
+      protocol: 'basket insertion',
+      insertionRemittance: {
+        basket: '1sat',
+        tags: ['ordinal', `origin:${originTxid}.${originVout}`, 'name:Robot #42', 'app:robot-foundry'],
+        customInstructions: JSON.stringify({
+          origin: `${originTxid}_${originVout}`,
+          name: 'Robot #42',
+          app: 'robot-foundry',
+        }),
+      },
+    },
+  ],
+});
+```
+
+<Warning>
+Keep `insertionRemittance.customInstructions` small — identity fields only (capped near 1,000 characters). Do not embed a full BRC-150 proof; the wallet rebuilds and verifies provenance locally.
+</Warning>
+
+### Authenticity (BRC-150 v2) and releasing a row
+
+HandCash marks a 1Sat collectible as verified only when a complete **BRC-150 v2** proof checks out (`{ v: 2, origin, tip, path, beefB64, contentType? }`) — confirming tip-to-origin lineage, parent spends, one-satoshi continuity, and a valid ordinal envelope. Proofs exceeding 400,000 characters of BEEF are omitted rather than truncated, and missing/incomplete proofs display as unproven. BRC-156 soft-latch is removed.
+
+To drop the wallet's local record of a 1Sat output without burning or moving coins, call `relinquishOutput` with `p 1sat all`:
+
+```typescript
+await wallet.relinquishOutput({
+  basket: 'p 1sat all',
+  output: heldItemOutpoint,
+});
+```
+
+---
 
 ## Prompts and errors
 
-Issue, mint, and send each show an approval prompt.
+Issue, mint, send, and release always show an approval prompt — Auto-pay never covers tokens or collectibles.
 
 | Attempt | Result |
 | --- | --- |
-| `createAction` spending a BNT or IPT output | Refused. Use the transfer method for that mode. |
-| `listOutputs({ basket: 'bntft' })` or `'iptft'` | `400 USE_TOKEN_SCOPE` or `400 USE_COUNTERSIGNED_SCOPE` |
-| Writing into `bntft`, `bntnft`, `iptft`, or `iptnft` | Refused. Only the wallet files these outputs. |
-| Unknown `mode` | `BNT_UNSUPPORTED_MODE`. Mode is `open` or `countersign`. |
+| `createAction` spending a BNT or IPT output | Refused (`COUNTERSIGNED_WALLET_ONLY` for IPT). Use the transfer method for that mode. |
+| `listOutputs({ basket: 'bntft' })` or `'iptft'` or `'1sat'` | `400 USE_TOKEN_SCOPE`, `400 USE_COUNTERSIGNED_SCOPE`, or `400 USE_P1SAT_SCOPE` |
+| Writing into `bntft`, `bntnft`, `iptft`, or `iptnft` | Refused. Only the wallet files BNT and IPT outputs. |
+| Invalid `p 1sat input id <rowId>` spend label | `400 INVALID_P1SAT_SPEND` |
+| Unknown `mode` on `issueBntAsset` | `BNT_UNSUPPORTED_MODE` (`open` or `countersign` only) |
+| Any BSV-21 / BRC-162 basket, tag, or script | `400 ASSET_PROTOCOL_RETIRED` or `400 UNSUPPORTED_P_BASKET` |
 
 ## Next steps
 
-- [Collectables](/brc-wallet/items)
 - [Handles](/brc-wallet/handles)
 - [Permissions and scopes](/brc-wallet/permissions)
+- [Payments and actions](/brc-wallet/payments)

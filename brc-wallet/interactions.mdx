@@ -18,12 +18,12 @@ Apps talk to the wallet with standard BRC-100 methods. Payments, items, and toke
     Feature-detect profiles, receive and send LTC, BCH, BTC, DOGE, and Circle Arc USD
   </Card>
 
-  <Card title="Collectables" icon="image" href="/brc-wallet/items">
-    Read inventory, mint, transfer, verify, and receive 1Sat items
+  <Card title="Tokens" icon="coins" href="/brc-wallet/tokens">
+    Fungible tokens and collectibles: BNT (open), IPT (countersigned), and 1Sat ordinals
   </Card>
 
-  <Card title="Tokens" icon="coins" href="/brc-wallet/tokens">
-    Issue, mint, send, and read BNT tokens and items
+  <Card title="Handles" icon="at" href="/brc-wallet/handles">
+    Multi-handle IPT ownership across issuers, identity binding, and handle issuance
   </Card>
 
   <Card title="Signing and encryption" icon="key" href="/brc-wallet/signing">
@@ -51,7 +51,7 @@ Apps talk to the wallet with standard BRC-100 methods. Payments, items, and toke
 | Connection | `isAuthenticated`, `waitForAuthentication` | `eth_accounts`, `eth_requestAccounts` |
 | Keys | `getPublicKey` | `eth_accounts` (plus per-app BRC-42 derivation) |
 | Transactions | `createAction`, `signAction`, `abortAction`, `internalizeAction`, `listActions` | `eth_sendTransaction`, `eth_signTransaction` |
-| Items and outputs | `listOutputs`, `relinquishOutput` — see [Collectables](/brc-wallet/items) | External NFT indexer (Alchemy / Moralis) |
+| Items and outputs | `listOutputs`, `relinquishOutput` — see [Tokens](/brc-wallet/tokens) | External NFT indexer (Alchemy / Moralis) |
 | Cryptography | `encrypt`, `decrypt`, `createHmac`, `verifyHmac`, `createSignature`, `verifySignature` | `personal_sign`, `eth_signTypedData_v4` |
 | Certificates | `acquireCertificate`, `listCertificates`, `proveCertificate`, `relinquishCertificate` — forwarded, unproven in this release | Verifiable Credentials / EAS |
 | Identity discovery | `discoverByIdentityKey`, `discoverByAttributes`, `revealCounterpartyKeyLinkage`, `revealSpecificKeyLinkage` — forwarded, unproven | ENS / Lens resolution |
@@ -68,7 +68,7 @@ Payload shapes follow [BRC-100](https://brc.dev/100).
 | Connected | Nothing after Connect | `getPublicKey`, `getClaimedCloudHandle`, `abortAction`, `verifySignature`, `verifyHmac`, `listAssetProfiles`, `listBntAssets`, `getCoinAddress`, `getArcUsdAddress` |
 | Balance and sensitive reads | A prompt on shipping Desktop; `getBalance` also prompts a third-party app on the TypeScript bridge | `getBalance`, `listActions`, `listCoins`, `listArcUsd` |
 | Approval | A prompt describing the exact transaction, signature, or disclosure | `createAction`, `signAction`, `internalizeAction`, `relinquishOutput`, `createSignature`, `createHmac`, `encrypt`, `decrypt`, `sendCoins`, `sendArcUsd`, `issueBntAsset`, `mintBntAsset`, `transferBntAsset`, certificate and key-linkage methods |
-| Scoped view | A prompt naming the items or tokens requested | `listOutputs` on `p 1sat …`, `p bntft …`, `p bntnft …`, `p iptft …`, `p iptnft …` baskets. A third-party app cannot read basket `default`. |
+| Scoped view | A prompt naming the items or tokens requested | `listOutputs` on `p bntft …`, `p bntnft …`, `p iptft …`, `p iptnft …`, `p 1sat …` baskets. A third-party app cannot read basket `default`. |
 
 Grants are bound to your origin and stored per wallet account. Plain payments (`createAction`, `sendCoins`, `sendArcUsd`) can skip the prompt when the user enabled Auto-pay; item and token mints, sends, releases, signing, and encryption always prompt.
 
@@ -81,7 +81,7 @@ These travel over the same bridge (`http://127.0.0.1:3321`) but are not part of 
 | Method | Purpose | Fallback on `404` |
 | --- | --- | --- |
 | `getBalance` | Spendable BSV in satoshis, after the user approves the read | None on HandCash. Do not sum basket `default`. |
-| `getClaimedCloudHandle` | Verified `$handle` binding for this wallet | Use `identityKey` + your own directory |
+| `getClaimedCloudHandle` | Verified `$handle` certificate binding for this wallet (beta fallback alongside `p iptnft` handles) | Read `p iptnft` or use `identityKey` + your own directory |
 | `listAssetProfiles` | Supported coin & asset profiles (BRC-214) | Assume BSV-only |
 | `getCoinAddress`, `listCoins`, `sendCoins` | Native LTC, BCH, BTC, DOGE (BRC-213) | BSV-only |
 | `getArcUsdAddress`, `listArcUsd`, `sendArcUsd` | Native Circle Arc USD | BSV-only |
@@ -94,6 +94,6 @@ Index and overlay packs (`installIndexExpansion`, `syncIndexExpansion`, `removeI
 
 Migration and handle-claim writes return `403 MIGRATION_ORIGIN_DENIED` unless the origin is allowed: `getLegacyAddress`, `refreshLegacyAddress`, `listMigrationTxids`, `claimCloudHandle`, `clearClaimedCloudHandle`. `createAdminIdentityProof` is HandCash operations only.
 
-Market methods are available to a connected origin and still prompt. `issueHandle` is available to a connected app and prompts. There is no swap method and no fee-payer method on the bridge.
+Market methods are available to a connected origin and still prompt. `issueHandle` is available to a connected app and prompts. There is no swap method and no built-in fee-payer method on the bridge — see [App-sponsored fees](/brc-wallet/fee-payer) for how to sponsor user fees from your backend.
 
 Build payments on `createAction`, `signAction`, and `internalizeAction`. Those are portable to every BRC-100 wallet.

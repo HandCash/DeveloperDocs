@@ -7,7 +7,7 @@ description: Live BRC-100 demos and downloadable reference apps for HandCash Des
 **Beta.** These examples talk to **HandCash Desktop** or **HandCash Mobile (Android)** over the local [BRC-100](https://brc.dev/100) bridge (`http://127.0.0.1:3321`).
 </Warning>
 
-Copyable request shapes live on the task pages: [Payments and actions](/brc-wallet/payments), [Collectables](/brc-wallet/items), [Tokens](/brc-wallet/tokens), and [Signing and encryption](/brc-wallet/signing).
+Copyable request shapes live on the task pages: [Payments and actions](/brc-wallet/payments), [Tokens](/brc-wallet/tokens), [Handles](/brc-wallet/handles), [App-sponsored fees](/brc-wallet/fee-payer), and [Signing and encryption](/brc-wallet/signing).
 
 ## Prerequisites
 
@@ -19,7 +19,7 @@ Copyable request shapes live on the task pages: [Payments and actions](/brc-wall
 
 Sends 1,000 satoshis to the app and spends that exact output back to you, minus the network fee. The page calls the local wallet bridge; the refund API lives in the Worker.
 
-- **Live app:** [brc-cloud.bcryderman.workers.dev/tx-bounce](https://brc-cloud.bcryderman.workers.dev/tx-bounce)
+- **Live app:** [Open Transaction Bounce](https://brc-cloud.bcryderman.workers.dev/tx-bounce)
 - **Source:** <a href="/downloads/tx-bounce.zip" download>Download tx-bounce.zip</a>
 
 The archive contains the page, the refund API, and its tests. `TX_BOUNCE_PRIVATE_KEY` is a Worker secret and is not included.
@@ -28,7 +28,7 @@ The archive contains the page, the refund API, and its tests. `TX_BOUNCE_PRIVATE
 
 Connects to HandCash on this device and runs one full application lifecycle: identity, encryption, a 1,000-satoshi bounce, and two JPEG inscriptions. Wallet calls stay on the local bridge. BSV-21 / BRC-162 is not supported; tokens use [BNT and IPT](/brc-wallet/tokens).
 
-- **Live app:** [brc-cloud.bcryderman.workers.dev/wallet-demo](https://brc-cloud.bcryderman.workers.dev/wallet-demo)
+- **Live app:** [Open Wallet Demo](https://brc-cloud.bcryderman.workers.dev/wallet-demo)
 - **Source:** <a href="/downloads/wallet-demo.zip" download>Download wallet-demo.zip</a>
 
 The archive contains the page, the P2PKH helper, the tests, and the two JPEG bodies. The bounce step calls the Transaction Bounce API; that service key is not included.

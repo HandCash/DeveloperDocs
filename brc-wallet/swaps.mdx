@@ -16,7 +16,16 @@ Swaps move **Bitcoin SV (BSV)**, **Litecoin (LTC)**, **Bitcoin Cash (BCH)**, **B
 | Route | When it is used | Who holds funds in between |
 | --- | --- | --- |
 | Direct wallet-to-wallet offer | A direct offer pays the taker at least the custodial quote. Taking an offer does not require the maker Labs flag. | Neither party, once both legs lock. A claim watchtower finishes or refunds. |
-| Custodial fixed rate | Default backstop when no direct offer beats it. BRC-CLOUD quotes Exolix and ChangeNOW. | The provider, between deposit and payout. Payout and refund go to this wallet's own addresses. |
+| Custodial fixed rate | Default backstop when no direct offer beats it. HandCash quotes Exolix and ChangeNOW. | The provider, between deposit and payout. Payout and refund go to this wallet's own addresses. |
+
+```mermaid
+flowchart TD
+  U["User initiates swap in HandCash"] --> Q["Compare direct P2P offers vs custodial quote"]
+  Q -->|"Direct offer beats or matches quote"| P2P["Direct HTLC Swap (0.33% fee on settle)"]
+  Q -->|"No better direct offer"| Cust["Custodial Fixed-Rate Backstop (Exolix / ChangeNOW)"]
+  P2P --> Settle["Watchtower claims or refunds to wallet's own address"]
+  Cust --> Settle2["Provider pays out or refunds to wallet's own address"]
+```
 
 A completed direct swap pays 0.33% of one leg. HandCash collects nothing if the swap aborts or refunds. Settings → Labs gates maker offer UX, not the app bridge.
 
