@@ -4,9 +4,9 @@ Mintlify documentation site for building on the HandCash BRC wallet (HandCash De
 
 ## Documentation Sections
 
-- **Get Started** (`introduction.mdx`, `brc-wallet/overview.mdx`, `getting-started.mdx`, `feature-map.mdx`) — What the BRC wallet is, quick start, and Connect migration map.
+- **Get Started** (`introduction.mdx`, `brc-wallet/overview.mdx`, `developer-keys`, `getting-started.mdx`, `feature-map.mdx`) — What the BRC wallet is, Step 1: Developer keys, quick start, and Connect migration map.
 - **Payments & Assets (Beta)** (`payments`, `multi-coin`, `swaps`, `tokens`, `handles`, `fee-payer`) — BSV payments, multi-coin, Arc USD, swaps, unified tokens & collectibles (BNT, IPT, 1Sat), multi-issuer IPT handles, and app-sponsored fee patterns.
-- **Identity & Security** (`identity-proof`, `signing`, `permissions`, `developer-keys`) — BRC-138 identity proofs, signing/encryption, origins, scoped permissions, and isolated server developer keys.
+- **Identity & Security** (`identity-proof`, `signing`, `permissions`) — BRC-138 identity proofs, signing/encryption, origins, and scoped permissions.
 - **Reference & Examples** (`interactions`, `local-bridge`, `examples`) — Complete method/permission map, loopback transport, and downloadable demos.
 
 Old Connect, Wallet API, and Payment Request URLs redirect to the BRC wallet overview (see `redirects` in `mint.json`).

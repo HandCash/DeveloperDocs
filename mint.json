@@ -40,6 +40,7 @@
       "pages": [
         "introduction",
         "brc-wallet/overview",
+        "brc-wallet/developer-keys",
         "brc-wallet/getting-started",
         "brc-wallet/feature-map"
       ]
@@ -60,8 +61,7 @@
       "pages": [
         "brc-wallet/identity-proof",
         "brc-wallet/signing",
-        "brc-wallet/permissions",
-        "brc-wallet/developer-keys"
+        "brc-wallet/permissions"
       ]
     },
     {

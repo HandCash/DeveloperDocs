@@ -9,13 +9,19 @@ description: 'Find, create, fund, reveal, copy, and revoke isolated server walle
 
 Use **Developer keys** when a backend service, minting server, or fee-sponsor worker needs a BSV wallet of its own. Each key is a BRC-42 child derived under `[2, 'handcash server wallet']`, paired with an isolated Toolbox wallet storage balance and a revocable BRC-52 certificate signed by your identity.
 
-## Where to find Developer keys
+## Step 1: Open Developer keys
 
 1. Open **HandCash Desktop** and unlock your wallet.
-2. Open the **Connect** tab (the cube/apps icon in the main navigation bar).
+2. Open the **Connect** tab (the cube/apps icon in the navigation bar).
 3. Click the **`</>` (Developer keys)** button in the top-right toolbar of the Connect panel.
 
-![HandCash Desktop Connect tab with the Developer keys toolbar button](/images/connected-apps.png)
+![Simulated HandCash Desktop Connect tab highlighting the Developer keys toolbar button](/images/connected-apps.png)
+
+## Step 2: Create, fund, and copy your key
+
+Click **New key** to derive an isolated server wallet key with a revocable BRC-52 certificate. Each key card shows its live balance, selectable public key, masked `SERVER_PRIVATE_KEY`, and actions:
+
+![Simulated HandCash Desktop Developer keys panel showing Key 1 with masked SERVER_PRIVATE_KEY and BRC-52 certificate](/images/developer-keys-panel.png)
 
 ## How isolation works
 
@@ -72,6 +78,7 @@ SERVER_CERTIFICATE=<serialized-brc-52-certificate>
 
 ## Next steps
 
+- **[Getting started](/brc-wallet/getting-started)** — connect to the local BRC-100 bridge and make your first call
 - [App-sponsored fees](/brc-wallet/fee-payer) — use a server wallet key as a fee-sponsor pool
 - [Permissions and scopes](/brc-wallet/permissions) — how apps authenticate and ask for user approval
 - [Wallet identity proof](/brc-wallet/identity-proof) — verify user sessions on your backend with BRC-138
