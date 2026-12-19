@@ -182,7 +182,7 @@ Task page: [Tokens](/brc-wallet/tokens) · [tokens.md](https://docs.handcash.io/
 | Not offered by Connect | `wallet.getPublicKey({ protocolID, keyID, counterparty })` | App-scoped derived keys, BRC-42 / BRC-43. |
 | — | `wallet.createSignature`, `wallet.verifySignature` | Prompts once per origin for the protocol. |
 | — | `wallet.encrypt`, `wallet.decrypt`, `wallet.createHmac`, `wallet.verifyHmac` | Data the user can read on any BRC-100 wallet holding the same keys. |
-| — | `acquireCertificate`, `listCertificates`, `proveCertificate`, `relinquishCertificate` | On the wire, not proven. Forwarded to the wallet. Do not ship a certificate flow on this release. |
+| — | `acquireCertificate`, `listCertificates`, `proveCertificate`, `relinquishCertificate` | Wired on the bridge; [BRC-52](https://brc.dev/52) backs [Developer keys](/brc-wallet/developer-keys) and `proveCertificate` selective disclosure is tested, but third-party certificate flows remain beta. |
 | — | `discoverByIdentityKey`, `discoverByAttributes`, `revealCounterpartyKeyLinkage`, `revealSpecificKeyLinkage` | On the wire, not proven. No HandCash test shows a third-party discover or linkage call succeeding. |
 
 Task page: [Signing and encryption](/brc-wallet/signing) · [signing.md](https://docs.handcash.io/brc-wallet/signing.md)
@@ -249,7 +249,7 @@ This is where features live. A payment, a collectable, and a fungible token are 
 | Transaction proofs | BRC-62 Atomic BEEF | `inputBEEF` on `createAction`, `tx` on `internalizeAction` |
 | Silent spending cap | BRC-73 | `spendingAuthorization` in your web `manifest.json` |
 | Collectables | 1Sat ordinals: BRC-147 basket profile, BRC-150 provenance, BRC-164 held-row key, BRC-165 permission grammar | Basket `1sat`, tags `ordinal`, `origin:`, `name:`, `app:`, `collection:`, `creator:`, `id:`; read scope `p 1sat <scope>`; spend label `p 1sat input id <key>`. See [The 1Sat stack](#the-1sat-stack). |
-| Certificates | BRC-52 | Forwarded, not proven. Leave off the integrator path until a third-party call is shown succeeding. |
+| Certificates | BRC-52 | Wired on the bridge and used for [Developer keys](/brc-wallet/developer-keys); third-party acquisition flows remain beta. |
 | Catalog and overlay packs | BRC-230 | Not in this release. Shipping on `feature/brc-230-index-expansion`; the methods return `404 INDEX_EXPANSION_UNAVAILABLE` today |
 
 The permission grammar is part of this layer too. `p 1sat collection` and `p bntft token` are baskets in the BRC-100 sense — the wallet interprets them as scoped views. Another wallet may use a different grammar, so treat the scope string as a HandCash convention and the underlying `listOutputs` call as portable.

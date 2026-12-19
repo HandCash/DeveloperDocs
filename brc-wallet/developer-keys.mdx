@@ -4,7 +4,7 @@ description: 'Find, create, fund, reveal, copy, and revoke isolated server walle
 ---
 
 <Warning>
-**Beta — BRC wallet only.** Developer keys provision an isolated **server wallet** with its own balance and a revocable [BRC-52](https://brc.dev/52) certificate. New keys never receive your identity signing key.
+**Beta — BRC wallet only.** Developer keys provision an isolated **server wallet** with its own balance and a revocable [BRC-52](https://brc.dev/52) certificate. New keys never receive your raw personal identity private key — instead, the certificate authorizes them to sign on behalf of your identity in the cloud.
 </Warning>
 
 Use **Developer keys** when a backend service, minting server, or fee-sponsor worker needs a BSV wallet of its own. Each key is a BRC-42 child derived under `[2, 'handcash server wallet']`, paired with an isolated Toolbox wallet storage balance and a revocable BRC-52 certificate signed by your identity.
@@ -34,8 +34,9 @@ flowchart LR
   Storage --> App
 ```
 
-- **No identity signing:** Servers holding a new developer key can spend only what you **Fund** into that key's isolated wallet. They cannot sign as your personal identity.
-- **Revoke without draining:** Clicking **Revoke** retires the BRC-52 certificate so servers stop trusting it, while leaving the isolated wallet balance intact so you can still **Recover** funds back to your main wallet.
+- **Authorized cloud signing (no raw identity key):** New developer keys never receive your raw personal identity private key. Instead, your identity signs a revocable BRC-52 certificate (`subject` = server public key, `certifier` = your presented identity or account root) that authorizes the key to sign on behalf of your identity in the cloud — for backend, minting, or fee-sponsor workflows.
+- **Isolated balance:** Spendable funds stay isolated to what you **Fund** into that server wallet. A server key cannot spend from your main wallet.
+- **Revoke without draining:** Clicking **Revoke** retires the BRC-52 certificate so servers lose authorization to sign on your behalf, while leaving the isolated wallet balance intact so you can still **Recover** funds back to your main wallet.
 - **Legacy signing keys:** Older BAP identity-signing keys (if any exist on an upgraded account) stay listed until rotated. Their `.env` export also includes `BAP_ID`, and HandCash asks for confirmation before copying them.
 
 ## Managing keys
@@ -51,7 +52,7 @@ From **Developer keys**, each key card exposes:
 | **Copy .env** | Copies the complete environment block below for your backend template. |
 | **Fund** | Sends satoshis from your main wallet into the server key's isolated wallet via BRC-29. You approve the payment in HandCash. |
 | **Certificate details** | Expands the BRC-52 certificate status, serial number, certifier key, and scope. |
-| **Revoke** | Retires the BRC-52 certificate. Future `Copy .env` exports omit `SERVER_CERTIFICATE`. |
+| **Revoke** | Retires the BRC-52 certificate so servers lose authorization to sign on your behalf. Future `Copy .env` exports omit `SERVER_CERTIFICATE`. |
 | **Recover** | Moves the server wallet's BSV balance back to your main wallet (stop the server first; items and tokens stay with the server). |
 | **Refresh** | Re-reads the isolated server wallet balance from storage. |
 | **Remove** | Forgets the key from the list once its balance is empty and no pending payments remain. |

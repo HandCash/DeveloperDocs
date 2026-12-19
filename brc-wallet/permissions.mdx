@@ -84,7 +84,7 @@ These can proceed without a prompt once the user has opted in:
 
 | Call | Skips the prompt when |
 |------|-----------------------|
-| `createAction` / `signAction` for plain BSV | The user enabled auto-pay for your origin and the payment is inside the limit |
+| `createAction` / `sendCoins` / `sendArcUsd` for plain payments | The user enabled auto-pay for your origin and the payment is inside the limit (`signAction` always prompts) |
 | `internalizeAction` for plain BSV | The user left "accept funds automatically" on, which is the default at connect |
 | `internalizeAction` for an item or token | The user previously approved a receive from your origin |
 | `proveCertificate` | Within 20 seconds of connecting, or already approved this session |
@@ -149,6 +149,10 @@ Where each form belongs:
 - Rows with no identifying metadata are never returned to third-party apps.
 
 ### Catalog packs
+
+<Note>
+In the current wallet release, the six index-expansion methods below return `404 INDEX_EXPANSION_UNAVAILABLE` (catalog packs live on a separate feature branch). Feature-detect them against `404` before calling.
+</Note>
 
 Catalog packs (index expansions) let your app read a shared index offline and query a live overlay through it:
 

@@ -53,7 +53,7 @@ Apps talk to the wallet with standard BRC-100 methods. Payments, items, and toke
 | Transactions | `createAction`, `signAction`, `abortAction`, `internalizeAction`, `listActions` | `eth_sendTransaction`, `eth_signTransaction` |
 | Items and outputs | `listOutputs`, `relinquishOutput` — see [Tokens](/brc-wallet/tokens) | External NFT indexer (Alchemy / Moralis) |
 | Cryptography | `encrypt`, `decrypt`, `createHmac`, `verifyHmac`, `createSignature`, `verifySignature` | `personal_sign`, `eth_signTypedData_v4` |
-| Certificates | `acquireCertificate`, `listCertificates`, `proveCertificate`, `relinquishCertificate` — forwarded, unproven in this release | Verifiable Credentials / EAS |
+| Certificates | `acquireCertificate`, `listCertificates`, `proveCertificate`, `relinquishCertificate` — wired on the bridge (BRC-52 backs [Developer keys](/brc-wallet/developer-keys)); third-party flows remain beta | Verifiable Credentials / EAS |
 | Identity discovery | `discoverByIdentityKey`, `discoverByAttributes`, `revealCounterpartyKeyLinkage`, `revealSpecificKeyLinkage` — forwarded, unproven | ENS / Lens resolution |
 
 Payload shapes follow [BRC-100](https://brc.dev/100).

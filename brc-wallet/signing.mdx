@@ -7,7 +7,7 @@ description: 'Derive app-scoped keys, sign and verify data, encrypt records, and
 **Beta — BRC wallet only.** Desktop / Mobile over [BRC-100](https://brc.dev/100).
 </Warning>
 
-The wallet holds the keys. Your app names a **protocol** and a **key ID**, and the wallet derives a key for that context, uses it, and returns the result. No private key ever leaves the wallet.
+Over the [BRC-100](https://brc.dev/100) bridge, the wallet holds the keys. Your app names a **protocol** and a **key ID**, and the wallet derives a key for that context, uses it, and returns the result — no private key leaves the wallet over BRC-100. (Separately, the [Developer keys](/brc-wallet/developer-keys) panel lets you explicitly reveal or copy an isolated derived `SERVER_PRIVATE_KEY` for a server wallet, or a legacy BAP key if present.)
 
 Every cryptographic call takes the same three fields:
 
@@ -107,7 +107,7 @@ Encryption gives confidentiality; HMAC gives integrity. Use the one you actually
 ## Certificates
 
 <Note>
-Forwarded on this release, and not part of the [integrator path](/brc-wallet/feature-map). No HandCash test shows a third-party certificate call succeeding. Leave this off an integration until that changes.
+Certificate methods (`acquireCertificate`, `listCertificates`, `proveCertificate`, `relinquishCertificate`) are wired on the bridge, and [BRC-52](https://brc.dev/52) certificates already back [Developer keys](/brc-wallet/developer-keys) and `proveCertificate` selective-disclosure flows. End-to-end third-party certificate acquisition and verification remain beta and are not yet part of the recommended [integrator path](/brc-wallet/feature-map).
 </Note>
 
 Acquisition depends on your certifier's [BRC-52](https://brc.dev/52) flow. Once the user holds a certificate, reading and disclosing it is portable:
