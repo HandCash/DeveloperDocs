@@ -60,7 +60,8 @@
       "pages": [
         "brc-wallet/identity-proof",
         "brc-wallet/signing",
-        "brc-wallet/permissions"
+        "brc-wallet/permissions",
+        "brc-wallet/developer-keys"
       ]
     },
     {

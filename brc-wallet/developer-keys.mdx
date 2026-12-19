@@ -1,0 +1,77 @@
+---
+title: Developer keys
+description: 'Find, create, fund, reveal, copy, and revoke isolated server wallet keys in HandCash Desktop'
+---
+
+<Warning>
+**Beta — BRC wallet only.** Developer keys provision an isolated **server wallet** with its own balance and a revocable [BRC-52](https://brc.dev/52) certificate. New keys never receive your identity signing key.
+</Warning>
+
+Use **Developer keys** when a backend service, minting server, or fee-sponsor worker needs a BSV wallet of its own. Each key is a BRC-42 child derived under `[2, 'handcash server wallet']`, paired with an isolated Toolbox wallet storage balance and a revocable BRC-52 certificate signed by your identity.
+
+## Where to find Developer keys
+
+1. Open **HandCash Desktop** and unlock your wallet.
+2. Open the **Connect** tab (the cube/apps icon in the main navigation bar).
+3. Click the **`</>` (Developer keys)** button in the top-right toolbar of the Connect panel.
+
+![HandCash Desktop Connect tab with the Developer keys toolbar button](/images/connected-apps.png)
+
+## How isolation works
+
+```mermaid
+flowchart LR
+  Root["Your Wallet Identity Key"] -->|"BRC-42 [2, 'handcash server wallet']"| ServerKey["Server Wallet Key (Key N)"]
+  Root -->|"Issues revocable BRC-52 cert"| Cert["BRC-52 Certificate"]
+  ServerKey --> Storage["Isolated Toolbox Wallet Balance"]
+  Cert --> App["Your Backend Server (.env)"]
+  Storage --> App
+```
+
+- **No identity signing:** Servers holding a new developer key can spend only what you **Fund** into that key's isolated wallet. They cannot sign as your personal identity.
+- **Revoke without draining:** Clicking **Revoke** retires the BRC-52 certificate so servers stop trusting it, while leaving the isolated wallet balance intact so you can still **Recover** funds back to your main wallet.
+- **Legacy signing keys:** Older BAP identity-signing keys (if any exist on an upgraded account) stay listed until rotated. Their `.env` export also includes `BAP_ID`, and HandCash asks for confirmation before copying them.
+
+## Managing keys
+
+From **Developer keys**, each key card exposes:
+
+| Control | What it does |
+| --- | --- |
+| **New key** | Derives a new isolated server wallet key, issues a BRC-52 certificate, and creates a ready-to-paste `.env` configuration. |
+| **Public key** / **Copy** | Full selectable monospace compressed public key with a one-click `Copy` action (`Copied` confirmation). |
+| **`SERVER_PRIVATE_KEY`** / **Reveal** / **Hide** | Masked by default. Click **Reveal** to show the 64-character lowercase hex secret inline; it automatically hides again when you navigate away, press `Escape`, or lock HandCash. |
+| **Copy key** | Copies only the raw 64-character hex `SERVER_PRIVATE_KEY` (no quotes, labels, or whitespace). |
+| **Copy .env** | Copies the complete environment block below for your backend template. |
+| **Fund** | Sends satoshis from your main wallet into the server key's isolated wallet via BRC-29. You approve the payment in HandCash. |
+| **Certificate details** | Expands the BRC-52 certificate status, serial number, certifier key, and scope. |
+| **Revoke** | Retires the BRC-52 certificate. Future `Copy .env` exports omit `SERVER_CERTIFICATE`. |
+| **Recover** | Moves the server wallet's BSV balance back to your main wallet (stop the server first; items and tokens stay with the server). |
+| **Refresh** | Re-reads the isolated server wallet balance from storage. |
+| **Remove** | Forgets the key from the list once its balance is empty and no pending payments remain. |
+
+## Exported `.env` format
+
+Clicking **Copy .env** produces the configuration a BSVA server template reads:
+
+```bash
+SERVER_PRIVATE_KEY=<64-char-hex-redacted>
+WALLET_STORAGE_IDENTITY_KEY=<toolbox-storage-identity-key>
+WALLET_STORAGE_URL=<resolved-wallet-storage-url>
+BSV_NETWORK=main
+SERVER_CERTIFICATE=<serialized-brc-52-certificate>
+```
+
+- On testnet, `BSV_NETWORK` is `test`.
+- `SERVER_CERTIFICATE` is included only while the certificate is active (revoked keys omit it).
+- Legacy BAP signing keys also include `BAP_ID`.
+
+<Warning>
+**Never commit, log, or screenshot a real `SERVER_PRIVATE_KEY`.** Keep the field masked when sharing screens, store `.env` values in your host's secret manager, and never commit `.env` files to source control.
+</Warning>
+
+## Next steps
+
+- [App-sponsored fees](/brc-wallet/fee-payer) — use a server wallet key as a fee-sponsor pool
+- [Permissions and scopes](/brc-wallet/permissions) — how apps authenticate and ask for user approval
+- [Wallet identity proof](/brc-wallet/identity-proof) — verify user sessions on your backend with BRC-138

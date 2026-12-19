@@ -9,6 +9,8 @@ description: 'Sign in a backend with a BRC-138 wallet-to-app identity proof. Clo
 
 A backend learns that this wallet controls a key by asking the wallet to sign a challenge the backend issued. The wallet shows the `purpose` string. The signature is BRC-3 over the canonical challenge bytes.
 
+![HandCash Desktop Identity tab showing the wallet identity key, BRC-169 handle card, and public identities](/images/identity-panel.png)
+
 ```mermaid
 sequenceDiagram
   participant App as App Frontend

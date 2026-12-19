@@ -68,6 +68,8 @@ if (!authenticated) {
 
 `isAuthenticated` never prompts, so it is safe on page load. A declined connection returns `{ authenticated: false }` with HTTP `200` from `waitForAuthentication`; any other method on an unconnected origin returns `401 NOT_AUTHENTICATED`, and a declined origin returns `403 PERMISSION_DENIED`.
 
+![HandCash Desktop Connect permission prompt showing requested scopes and Auto-pay option](/images/connect-prompt.png)
+
 Grants persist across restarts. The user can disconnect your app in HandCash settings, which also clears its auto-pay and spending limit. While the wallet is locked, everything except `GET /health` and `GET /manifest.json` returns `503 WALLET_LOCKED`.
 
 ## Action approval
@@ -199,6 +201,8 @@ The prompt is the user's whole view of your request, so:
 - Give every input and output a real `inputDescription` / `outputDescription`.
 - Expect the wallet window to take focus, and do not block your UI on a modal of your own.
 - Item and token previews come from wallet-held data. A preview you supply is not displayed, so it cannot be used to misrepresent an asset.
+
+![HandCash Desktop item transfer approval prompt with verified collectable origin](/images/item-transfer-prompt.png)
 
 ## Reserved for HandCash hosts
 

@@ -64,6 +64,8 @@ if (!authenticated) {
 
 `isAuthenticated` never prompts, so call it on page load to decide whether to render a **Connect HandCash** button. Connecting also grants default auto-accept for incoming plain BSV (`internalizeAction`) and lets the user enable Auto-pay directly on the Connect sheet.
 
+![HandCash Desktop payment request prompt with Auto-pay spending cap](/images/payment-prompt.png)
+
 ## Read balance
 
 `getBalance` is a HandCash method. Feature-detect it against `404`. A third-party app must ask, and the user approves the balance read. A denial returns `403 BALANCE_READ_DENIED`.
