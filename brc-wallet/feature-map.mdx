@@ -9,21 +9,27 @@ description: The BRC wallet path to integrate today — auth, payments, multi-co
 
 ## Read these as markdown
 
-Each task page is published as markdown. Hand an agent the `.md` URL, or open it yourself.
+Each task page is published as markdown. Coding agents can start from [llms.txt](https://docs.handcash.io/llms.txt) or fetch any page directly:
 
 | Task | Markdown |
 | --- | --- |
-| This map | [feature-map.md](https://docs.handcash.io/brc-wallet/feature-map.md) |
+| Agent index | [llms.txt](https://docs.handcash.io/llms.txt) |
+| Introduction | [introduction.md](https://docs.handcash.io/introduction.md) |
+| Overview | [overview.md](https://docs.handcash.io/brc-wallet/overview.md) |
+| Developer keys | [developer-keys.md](https://docs.handcash.io/brc-wallet/developer-keys.md) |
 | Getting started | [getting-started.md](https://docs.handcash.io/brc-wallet/getting-started.md) |
-| Permissions and errors | [permissions.md](https://docs.handcash.io/brc-wallet/permissions.md) |
+| This map | [feature-map.md](https://docs.handcash.io/brc-wallet/feature-map.md) |
 | Payments | [payments.md](https://docs.handcash.io/brc-wallet/payments.md) |
 | Multi-coin & Arc USD | [multi-coin.md](https://docs.handcash.io/brc-wallet/multi-coin.md) |
+| Swaps | [swaps.md](https://docs.handcash.io/brc-wallet/swaps.md) |
 | Tokens & collectibles | [tokens.md](https://docs.handcash.io/brc-wallet/tokens.md) |
 | Handles | [handles.md](https://docs.handcash.io/brc-wallet/handles.md) |
 | App-sponsored fees | [fee-payer.md](https://docs.handcash.io/brc-wallet/fee-payer.md) |
+| Wallet identity proof | [identity-proof.md](https://docs.handcash.io/brc-wallet/identity-proof.md) |
 | Signing | [signing.md](https://docs.handcash.io/brc-wallet/signing.md) |
-| Local bridge | [local-bridge.md](https://docs.handcash.io/brc-wallet/local-bridge.md) |
+| Permissions and errors | [permissions.md](https://docs.handcash.io/brc-wallet/permissions.md) |
 | Every method | [interactions.md](https://docs.handcash.io/brc-wallet/interactions.md) |
+| Local bridge | [local-bridge.md](https://docs.handcash.io/brc-wallet/local-bridge.md) |
 | Examples | [examples.md](https://docs.handcash.io/brc-wallet/examples.md) |
 
 ## How to read this page
@@ -317,7 +323,7 @@ async function spendableSats(wallet: WalletClient, hasGetBalance: boolean) {
 
 ### The rule for app authors
 
-Ship auth, payments, and items, plus ordinary signing when a back end must check the key. Pick those protocols from Layer 2. Use `getBalance`, `getClaimedCloudHandle`, and the BNT token methods only behind a `404` check. Leave certificates, identity discovery, key-linkage reveals, and BRC-230 off the integration until this repo shows a third-party call succeeding. That is the point of not shipping a HandCash SDK for the BRC wallet: the calls above are BRC-100, and the rest is not ready to wrap.
+Ship auth, payments, multi-coin, and tokens/items, plus ordinary signing when a back end must check the key. Pick those protocols from Layer 2. Use `getBalance`, `getClaimedCloudHandle`, and the BNT/IPT token methods behind a `404` check. BRC-52 certificates back [Developer keys](/brc-wallet/developer-keys) and `proveCertificate` selective disclosure is tested, while third-party certificate acquisition, identity discovery, key-linkage reveals, and BRC-230 remain off the recommended integrator path.
 
 ## Transport
 

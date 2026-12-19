@@ -222,6 +222,15 @@ Market methods are open to any connected origin. Each market write still asks th
 
 Build payments on `createAction`, `signAction`, and `internalizeAction`. Those are portable to any BRC-100 wallet.
 
+## Do / Don't
+
+- **Do** call `isAuthenticated` silently on load, and `waitForAuthentication` only on a user action.
+- **Do** send an `originator` header from non-browser clients (browsers supply `Origin` automatically).
+- **Do** use scoped `p ...` baskets for third-party `listOutputs` reads, and reconcile `WALLET_BRIDGE_PENDING` with `listActions` by label before retrying.
+- **Don't** read bare storage baskets (`1sat`, `bntft`, `bntnft`, `iptft`, `iptnft`, or `default`).
+- **Don't** assume Auto-pay covers `signAction`, tokens, collectibles, or signing calls — it covers only `createAction`, `sendCoins`, and `sendArcUsd`.
+- **Don't** expect BRC-230 index-expansion methods to succeed in this release (they return `404 INDEX_EXPANSION_UNAVAILABLE`).
+
 ## Next steps
 
 - [Payments and actions](/brc-wallet/payments)

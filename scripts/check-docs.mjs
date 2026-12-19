@@ -109,6 +109,19 @@ for (const dir of ['images', 'logo', 'downloads']) {
   }
 }
 
+// 6. llms.txt exists and indexes every nav page
+const llmsPath = path.join(root, 'llms.txt')
+if (!fs.existsSync(llmsPath)) {
+  errors.push('Missing llms.txt agent index at repository root')
+} else {
+  const llms = fs.readFileSync(llmsPath, 'utf8')
+  for (const page of navPages) {
+    if (!llms.includes(`/${page}.md`)) {
+      errors.push(`llms.txt is missing page link: /${page}.md`)
+    }
+  }
+}
+
 if (errors.length > 0) {
   console.error(`Docs check failed with ${errors.length} issue(s):`)
   for (const err of errors) console.error(`  - ${err}`)

@@ -1,6 +1,6 @@
 ---
 title: Developer keys
-description: 'Find, create, fund, reveal, copy, and revoke isolated server wallet keys in HandCash Desktop'
+description: 'Create, fund, reveal, copy, and revoke isolated server wallet keys with revocable BRC-52 cloud identity signing certificates in HandCash Desktop'
 ---
 
 <Warning>
@@ -38,6 +38,21 @@ flowchart LR
 - **Isolated balance:** Spendable funds stay isolated to what you **Fund** into that server wallet. A server key cannot spend from your main wallet.
 - **Revoke without draining:** Clicking **Revoke** retires the BRC-52 certificate so servers lose authorization to sign on your behalf, while leaving the isolated wallet balance intact so you can still **Recover** funds back to your main wallet.
 - **Legacy signing keys:** Older BAP identity-signing keys (if any exist on an upgraded account) stay listed until rotated. Their `.env` export also includes `BAP_ID`, and HandCash asks for confirmation before copying them.
+
+### What this does / does not do
+
+| Does | Does not |
+| --- | --- |
+| Derive an isolated BRC-42 server wallet key (`[2, 'handcash server wallet']`) with its own Toolbox storage balance. | Hand over your raw personal identity private key. |
+| Issue a revocable BRC-52 certificate authorizing the server key to sign on behalf of your identity in the cloud. | Give the server spending access to your main wallet balance. |
+| Let **Revoke** retire the BRC-52 certificate so servers lose signing authorization while funds remain recoverable. | Drain the server wallet when you click **Revoke**. |
+
+### Do / Don't
+
+- **Do** fund only what the server needs, keep `SERVER_PRIVATE_KEY` masked on screen shares, and store `.env` values in your host's secret manager.
+- **Do** click **Revoke** immediately if a server key is compromised or retired; stop the server before clicking **Recover**.
+- **Don't** commit `.env` files or log `SERVER_PRIVATE_KEY` or `SERVER_CERTIFICATE`.
+- **Don't** assume a revoked key has an empty balance — use **Recover** to move remaining BSV back to your main wallet.
 
 ## Managing keys
 

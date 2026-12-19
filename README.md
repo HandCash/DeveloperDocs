@@ -13,11 +13,13 @@ Old Connect, Wallet API, and Payment Request URLs redirect to the BRC wallet ove
 
 ## Checks
 
-Validate navigation, frontmatter, internal links, and assets before committing:
+Validate navigation, frontmatter, internal links, assets, and `llms.txt` coverage before committing:
 
 ```bash
 npm run check
 ```
+
+For coding agents, point them at [`llms.txt`](./llms.txt) (published at `https://docs.handcash.io/llms.txt`).
 
 ## Local Preview
 
