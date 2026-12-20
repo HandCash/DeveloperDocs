@@ -18,6 +18,8 @@ if (navSet.size !== navPages.length) {
   errors.push('Duplicate page entries found in mint.json navigation')
 }
 
+const pageContents = new Map()
+
 // 1. Every nav page exists and has valid frontmatter
 for (const page of navPages) {
   const filePath = path.join(root, `${page}.mdx`)
@@ -26,6 +28,7 @@ for (const page of navPages) {
     continue
   }
   const raw = fs.readFileSync(filePath, 'utf8')
+  pageContents.set(page, raw)
   const fm = raw.match(/^---\n([\s\S]*?)\n---/)
   if (!fm) {
     errors.push(`Missing frontmatter: ${page}.mdx`)
@@ -57,10 +60,8 @@ for (const f of allFiles) {
 }
 
 // 3. Internal links and hrefs resolve, fences are balanced, and no internal BRC-CLOUD terms appear in prose
-for (const page of navPages) {
-  const filePath = path.join(root, `${page}.mdx`)
-  if (!fs.existsSync(filePath)) continue
-  const raw = fs.readFileSync(filePath, 'utf8')
+const linkRe = /(?:\[[^\]]*\]\((\/[^)\s#]+)(?:#[^)\s]*)?\)|href="(\/[^"#]+)(?:#[^"]*)?")/g
+for (const [page, raw] of pageContents) {
   const fenceLines = raw.split('\n').filter((line) => line.startsWith('```'))
   if (fenceLines.length % 2 !== 0) {
     errors.push(`Unbalanced code fence in ${page}.mdx`)
@@ -68,12 +69,6 @@ for (const page of navPages) {
   if (raw.includes('BRC-CLOUD') || raw.includes('BRC Cloud')) {
     errors.push(`Internal term (BRC-CLOUD / BRC Cloud) found in ${page}.mdx`)
   }
-}
-const linkRe = /(?:\[[^\]]*\]\((\/[^)\s#]+)(?:#[^)\s]*)?\)|href="(\/[^"#]+)(?:#[^"]*)?")/g
-for (const page of navPages) {
-  const filePath = path.join(root, `${page}.mdx`)
-  if (!fs.existsSync(filePath)) continue
-  const raw = fs.readFileSync(filePath, 'utf8')
   // Strip fenced code blocks
   const stripped = raw.replace(/```[\s\S]*?```/g, '')
   for (const m of stripped.matchAll(linkRe)) {
@@ -97,7 +92,7 @@ for (const asset of [mint.logo?.dark, mint.logo?.light, mint.favicon].filter(Boo
 // 5. No unused files in images/, logo/, downloads/
 const corpus = [
   fs.readFileSync(path.join(root, 'mint.json'), 'utf8'),
-  ...navPages.map((p) => fs.readFileSync(path.join(root, `${p}.mdx`), 'utf8'))
+  ...pageContents.values()
 ].join('\n')
 for (const dir of ['images', 'logo', 'downloads']) {
   const fullDir = path.join(root, dir)
