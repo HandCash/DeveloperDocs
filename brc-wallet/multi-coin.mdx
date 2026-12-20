@@ -123,12 +123,19 @@ All six payment profiles (`bsv`, `coin:ltc`, `coin:bch`, `coin:btc`, `coin:doge`
 - If live/cached FX rates are unavailable for a coin, the wallet fails closed and falls back to an interactive approval prompt.
 - Tokens and collectibles (`bntft`, `bntnft`, `iptft`, `iptnft`, `1sat`) and experimental Arc wrap/redeem actions are **never** covered by Auto-pay.
 
+## Solana (SOL)
+
+Solana (SOL) is available in the main wallet UI (it is no longer behind **Settings → Labs**). It connects directly to `https://api.mainnet-beta.solana.com` or a user-configured RPC node (never proxied through HandCash servers) and exposes a gated embedded webview Solana Wallet Standard bridge rather than a BRC-214 profile.
+
+<Warning>
+**Deposits:** Only send native **SOL** tokens to your Solana deposit address.
+</Warning>
+
 ## Experimental Labs features
 
-Two additional multi-chain surfaces exist strictly behind user opt-in under **Settings → Labs** (do not assume they are enabled):
+One additional multi-chain surface exists strictly behind user opt-in under **Settings → Labs** (do not assume it is enabled):
 
 - **Wrap USDC (Arc)** (`lab:arcUsdc`): Exposes `planArcUsdcFractionalize`, `planArcUsdcRedeem`, `listArcUsdcWrapClaims`, `getArcUsdcWrapSpendable` (connected reads) and `executeArcUsdcFractionalize`, `executeArcUsdcRedeem` (always interactively prompted).
-- **Solana & SPL / Token-2022** (`lab:solana`): Connects directly to `https://api.mainnet-beta.solana.com` or a user-configured RPC node (never proxied through HandCash servers) and exposes a gated embedded webview Solana Wallet Standard bridge rather than a BRC-214 profile.
 
 ## Next steps
 
