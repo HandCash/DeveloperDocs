@@ -110,7 +110,7 @@ const token = await fetch('http://127.0.0.1:3321/issueBntAsset', {
 }).then((r) => r.json());
 ```
 
-A fungible token requires `sym`. A collectible (`kind: 'item'`) requires `name`, has supply `1`, and may carry `content` and a `collection`.
+A fungible token requires `sym`. A collectible (`kind: 'item'`) requires `name`, has supply `1`, and may carry `content` (including `model/gltf-binary` or `model/gltf+json` 3D media) and a `collection`.
 
 Supply policy is fixed at deploy:
 

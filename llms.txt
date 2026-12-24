@@ -9,7 +9,7 @@
 - **Developer keys:** Provision isolated BRC-42 server wallets (`[2, 'handcash server wallet']`) with a revocable BRC-52 certificate signed by your identity (`subject` = server pubkey, `certifier` = presented identity or account root). New keys never receive your raw personal identity private key, **are** authorized by the BRC-52 certificate to sign on behalf of your identity in the cloud, isolate spendable funds to what you **Fund**, and lose signing authorization on **Revoke** without draining funds.
 - **Payments & Auto-pay:** Use `createAction`, `signAction`, `abortAction`, `internalizeAction`, `listActions`, and `getBalance` (prompts third-party apps; `403 BALANCE_READ_DENIED` on deny). Auto-pay and BRC-73 monthly caps cover only `createAction`, `sendCoins`, and `sendArcUsd` — never `signAction`, tokens, or collectibles.
 - **Do not use storage baskets for reads:** Third-party `listOutputs` must use scoped `p ...` baskets (`p bntft ...`, `p bntnft ...`, `p iptft ...`, `p iptnft ...`, `p 1sat ...`), never bare `1sat`, `bntft`, `bntnft`, `iptft`, `iptnft`, or `default` (`403 BASKET_ACCESS_DENIED`).
-- **Unsupported / unavailable in this release:** BSV-21 / BRC-162 (`400 ASSET_PROTOCOL_RETIRED`), BRC-230 index expansions (`404 INDEX_EXPANSION_UNAVAILABLE`), swaps over BRC-100 (wallet UI only), and Desktop built-in fee-payer sponsor methods (`brc-cloud` implements `/v1/sponsor/*`, currently disabled in production).
+- **Unsupported / unavailable in this release:** BSV-21 / BRC-162 (`400 ASSET_PROTOCOL_RETIRED`), BRC-230 index expansions (`404 INDEX_EXPANSION_UNAVAILABLE`), swaps over BRC-100 (wallet UI only), and Desktop built-in fee-payer sponsor methods (public `/v1/sponsor/*` stays disabled in production; per-feature flags cover selected first-party flows such as handle claim/migration).
 - **Retrying mutations:** Never blindly retry a mutating call after `503 WALLET_BRIDGE_PENDING`. Reconcile with `listActions` by label first. Retry `CHANGE_CHAINING_REQUIRED` with a short backoff.
 - **Full-text export:** Mintlify also serves `/llms-full.txt` at `https://docs.handcash.io/llms-full.txt`.
 
@@ -17,7 +17,7 @@
 
 - [Introduction](https://docs.handcash.io/introduction.md): What the HandCash BRC wallet is and quick-start snippet with `@bsv/sdk`.
 - [Overview](https://docs.handcash.io/brc-wallet/overview.md): Architecture, mental model, and differences from MetaMask / EIP-1193.
-- [Developer keys](https://docs.handcash.io/brc-wallet/developer-keys.md): Create, fund, reveal, copy, and revoke isolated server wallet keys with revocable BRC-52 cloud identity signing certificates.
+- [Developer keys](https://docs.handcash.io/brc-wallet/developer-keys.md): Create, fund, reveal, copy, and revoke isolated server wallet keys with revocable BRC-52 cloud identity signing certificates and subject-binding validation.
 - [Getting started](https://docs.handcash.io/brc-wallet/getting-started.md): Prerequisites, first bridge connection, and task routing.
 - [Feature map](https://docs.handcash.io/brc-wallet/feature-map.md): What to ship today, Connect migration table, 1Sat stack, and layer-by-layer BRC-100 map.
 
@@ -27,7 +27,7 @@
 - [Multi-coin and Arc USD](https://docs.handcash.io/brc-wallet/multi-coin.md): Feature-detect `listAssetProfiles` (BRC-214); transact in LTC, BCH, BTC, DOGE (BRC-213) and Circle Arc USD under one shared Auto-pay budget.
 - [Swaps](https://docs.handcash.io/brc-wallet/swaps.md): Wallet-side P2P HTLC and custodial fixed-rate swaps; there is no BRC-100 swap method.
 - [Tokens](https://docs.handcash.io/brc-wallet/tokens.md): Unified model for BNT (open), IPT (countersigned), and 1Sat Ordinals (BRC-147/150/164/165) tokens and collectibles.
-- [Handles](https://docs.handcash.io/brc-wallet/handles.md): Multi-handle / multi-issuer `iptnft` ownership, `getClaimedCloudHandle` beta fallback, pairing handles with BRC-138, and `issueHandle`.
+- [Handles](https://docs.handcash.io/brc-wallet/handles.md): Multi-handle / multi-issuer `iptnft` ownership, `handcash.io` registry endpoints, v2 legacy handle claim proofs, `getClaimedCloudHandle` beta fallback, pairing handles with BRC-138, and `issueHandle`.
 - [App-sponsored fees](https://docs.handcash.io/brc-wallet/fee-payer.md): Self-hosted fee sponsorship patterns with `@bsv/sdk` and BRC-100 (zero-user-input and co-signed skeletons).
 
 ## Identity & Security
@@ -35,6 +35,7 @@
 - [Wallet identity proof](https://docs.handcash.io/brc-wallet/identity-proof.md): Canonical 7-field BRC-138 challenge JSON, origin-bound key derivation, and server-side DER signature verification.
 - [Signing and encryption](https://docs.handcash.io/brc-wallet/signing.md): BRC-42/43 derived keys, signatures, encryption, HMAC, BRC-52 certificates, and identity discovery.
 - [Permissions and scopes](https://docs.handcash.io/brc-wallet/permissions.md): Origin rules, method tiers, Auto-pay and BRC-73 limits, scoped `p ...` baskets, HTTP error codes, and deadlines.
+- [Domain-to-identity trust root](https://docs.handcash.io/brc-wallet/trust-root.md): Bidirectional verification of pinned HandCash root identity keys and HTTPS domains via `/.well-known/handcash-service.json`, `AppIdentityCertificate`, and `/appAuthChallenge`.
 
 ## Reference & Examples
 

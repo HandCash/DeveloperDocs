@@ -13,8 +13,8 @@ These pages are for developers building against the **HandCash BRC wallet** — 
 
 | Part | Role |
 | --- | --- |
-| **Desktop** | Native desktop shell (`handcash-aeon` on Linux, native Rust/Swift shells on Windows and macOS) + local [BRC-100](https://brc.dev/100) bridge |
-| **Mobile (Android)** | Capacitor shell with an in-app browser tab (WebView bridge) plus loopback `http://127.0.0.1:3321` for external browsers |
+| **Desktop** | Pure-Rust `handcash-aeon` desktop shell (with optional `handcash-desktop` WebView fallback) + local [BRC-100](https://brc.dev/100) bridge |
+| **Mobile (Android)** | Pure-Rust `aeon-native` mobile shell with an in-app browser tab (WebView bridge) plus loopback `http://127.0.0.1:3321` for external browsers |
 | **Your app** | Talks to the wallet over the local bridge using `@bsv/sdk` `WalletClient` or plain HTTP |
 
 This site documents only the **local BRC wallet** (identity key, baskets, `createAction` / `internalizeAction`, multi-coin profiles, and origin-gated permissions). Legacy **HandCash Connect** (cloud OAuth) and **Wallet API (WaaS)** integrations are not covered here — if you are migrating from Connect, see the [Feature map](/brc-wallet/feature-map).

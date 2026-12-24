@@ -68,7 +68,7 @@ From **Developer keys**, each key card exposes:
 | **Fund** | Sends satoshis from your main wallet into the server key's isolated wallet via BRC-29. You approve the payment in HandCash. |
 | **Certificate details** | Expands the BRC-52 certificate status, serial number, certifier key, and scope. |
 | **Revoke** | Retires the BRC-52 certificate so servers lose authorization to sign on your behalf. Future `Copy .env` exports omit `SERVER_CERTIFICATE`. |
-| **Recover** | Moves the server wallet's BSV balance back to your main wallet (stop the server first; items and tokens stay with the server). |
+| **Recover** | Moves the server wallet's BSV balance back to your main wallet (stop the server first; items and tokens stay with the server). Verifies Toolbox storage accepted the recovery broadcast before reporting success. |
 | **Refresh** | Re-reads the isolated server wallet balance from storage. |
 | **Remove** | Forgets the key from the list once its balance is empty and no pending payments remain. |
 
@@ -85,8 +85,9 @@ SERVER_CERTIFICATE=<serialized-brc-52-certificate>
 ```
 
 - On testnet, `BSV_NETWORK` is `test`.
-- `SERVER_CERTIFICATE` is included only while the certificate is active (revoked keys omit it).
+- `SERVER_CERTIFICATE` is included only while the certificate is active (revoked keys omit it). Export validates that the certificate's `subject` matches the derived server public key and fails closed on mismatch.
 - Legacy BAP signing keys also include `BAP_ID`.
+- HandCash backend readiness checks report a non-secret `serverCertificateStatus` (`ok`, `missing`, `malformed-json`, `malformed-shape`, `malformed-fields`, or `subject-mismatch`) so operators can verify certificate loading without exposing secrets.
 
 <Warning>
 **Never commit, log, or screenshot a real `SERVER_PRIVATE_KEY`.** Keep the field masked when sharing screens, store `.env` values in your host's secret manager, and never commit `.env` files to source control.

@@ -4,7 +4,7 @@ description: 'How apps can pay Bitcoin SV network fees on behalf of their users 
 ---
 
 <Warning>
-**Beta — Self-hosted pattern.** HandCash Desktop does not expose a built-in bridge sponsor method. The `brc-cloud` backend implements a fee-payer service (`/v1/sponsor/*`), but it is currently disabled in production. Apps that want gasless UX today sponsor fees from their own backend fee pool using standard `@bsv/sdk` and BRC-100 flows.
+**Beta — Self-hosted pattern.** HandCash Desktop does not expose a built-in bridge sponsor method. The public `brc-cloud` fee-payer surface (`/v1/sponsor/*`) remains disabled in production (`FEE_PAYER_ENABLED=false`), while per-feature sponsorship flags cover selected first-party flows (such as handle claim/migration). Apps that want gasless UX today sponsor fees from their own backend fee pool using standard `@bsv/sdk` and BRC-100 flows.
 </Warning>
 
 By default, the user's wallet funds every transaction and its sub-cent BSV network fee. When onboarding brand-new users with a zero balance — or covering fees for free mints, votes, or game moves — your app backend can pay the network fee directly without taking custody of the user's keys.

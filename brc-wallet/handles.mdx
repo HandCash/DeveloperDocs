@@ -93,6 +93,25 @@ Most apps want to sign a user in **and** show a human-readable handle right away
 
 To send a payment or asset to a `$handle` typed by another user, resolve the handle through the issuer's handle directory or your own verified handle index to get the recipient's identity public key, then derive a one-time [BRC-29](https://brc.dev/29) locking script or pass `recipient: identityKey` to `transferBntAsset` / `transferCountersignedAsset`. Do not treat an unverified display name as proof of ownership.
 
+### HandCash registry endpoints
+
+HandCash serves handle discovery on `handcash.io` and routes other backend service URLs through `https://handcash.io/services`:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET https://handcash.io/manifest.json` | Publishes HandCash trust metadata (`publicKey`, `issuers`, and optional active BRC-52 `serverCertificate`), handle `resolve`/`search` URLs on `https://handcash.io`, and `messagebox` on `https://handcash.io/services/v1/messagebox`. |
+| `GET https://handcash.io/.well-known/metanet-handles/resolve` | Resolve a `$handle` (or identity key) to its handle binding. Includes `serverCertificate` when configured. |
+| `GET https://handcash.io/.well-known/metanet-handles/search` | BRC-169 handle search and identity-key reverse lookup. |
+| `GET https://handcash.io/services/v1/identities/verified` | Signed verified-issuer list (cached 5 minutes). |
+| `GET https://handcash.io/services/v1/verified-badges` | Verified issuer badge metadata (identity keys and domains, cached 5 minutes). |
+
+### Legacy handle claim proofs (`v1` and `v2`)
+
+For legacy HandCash handle migrations, `POST /v1/claim/challenge` returns `certifier` and `proofVersions: [1, 2]` alongside the single-use challenge when a certifier key is configured. Prefer **v2**, which binds the proof to the certifier public key rather than a mutable HTTP domain:
+
+- **v2 (preferred):** `JSON.stringify(["HandCash-legacy-handle-claim-v2", certifierPubkey, handle, newIdentityKey, challenge])`
+- **v1 (legacy):** `JSON.stringify(["HandCash-legacy-handle-claim-v1", domain, handle, newIdentityKey, challenge])`
+
 ## Issue a handle
 
 Any connected app may call `issueHandle` to request a HandCash handle for the active wallet. The wallet verifies that it is signing with the named `identityKey`, prompts the user with the handle and key, and records a single-use grant that expires two minutes after approval.

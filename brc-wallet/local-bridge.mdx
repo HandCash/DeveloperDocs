@@ -14,7 +14,7 @@ When HandCash is running and unlocked, apps reach the wallet on loopback:
 | Shell | Preferred URL | Notes |
 | --- | --- | --- |
 | **Desktop (Linux, macOS, Windows)** | `http://127.0.0.1:3321` | **Prefer HTTP for reliability.** Desktop also listens on `https://127.0.0.1:2121` with a self-signed localhost cert (`localhost`, `127.0.0.1`, `::1`), where OS trust is best-effort. |
-| **Mobile (Android)** | `http://127.0.0.1:3321` | **HTTP only** — no HTTPS `:2121` on Capacitor. The native plugin also listens on `[::1]:3321` so `localhost` resolves. |
+| **Mobile (Android)** | `http://127.0.0.1:3321` | **HTTP only** — no HTTPS `:2121` on Mobile. The native bridge also listens on `[::1]:3321` so `localhost` resolves. |
 | **Mobile (iOS)** | Not available yet | iOS suspends backgrounded apps within seconds, so Safari cannot reach a loopback server on the phone. |
 
 <Tip>

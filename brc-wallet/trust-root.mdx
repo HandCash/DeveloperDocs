@@ -1,0 +1,226 @@
+---
+title: Domain-to-identity trust root
+description: 'How HandCash Desktop mutually validates pinned identity keys and HTTPS domains via /.well-known/handcash-service.json and first-party AppIdentityCertificate.'
+---
+
+<Warning>
+**Beta — HandCash Desktop trust-root verification.** This page documents how HandCash Desktop anchors service endpoints and first-party app authentication in pinned secp256k1 identity keys rather than DNS or hostnames alone.
+</Warning>
+
+HandCash Desktop uses **bidirectional domain-to-identity verification** so neither DNS/TLS nor a static key alone is a single point of failure:
+
+1. **Identity key -> Domain (cryptographic authorization):** A pinned HandCash root secp256k1 identity key signs `/.well-known/handcash-service.json` (authorizing exact `https://` service URLs, delegated certifiers, revocations, and root key rotation) and first-party `AppIdentityCertificate` objects (binding an `appKey` to exact origins and capabilities). A compromised DNS record or rogue HTTPS host cannot redirect backups or forge first-party privileges without the root key.
+2. **Domain -> Identity key (origin and transport binding):** Service directories are fetched over strict `https://` (or ingested from `X-HandCash-Service-Directory` responses) and verified against the pinned root key. For web apps presenting `X-HandCash-App-Cert`, the browser-supplied `Origin` header must exactly match an origin listed in `cert.origins` (no wildcards), so a certificate cannot be replayed from another domain. Native, CLI, and non-origin clients prove live private-key possession via `/appAuthChallenge` + `/appAuthVerify`.
+
+```mermaid
+flowchart LR
+  Root["Pinned HandCash Root Key (03e89e3d...b409e1)"] -->|"1. BRC-3 signs /.well-known/handcash-service.json"| Dir["HTTPS Service Directory (baseUrl, appCertifiers, revocations)"]
+  Dir -->|"2. Served over TLS + verified against pinned root"| Desktop["HandCash Desktop (service_directory.rs)"]
+  Root -->|"3. Signs AppIdentityCertificate (appKey + exact origins)"| Cert["X-HandCash-App-Cert"]
+  App["Web / Native App"] -->|"4. Browser Origin header + Cert or live challenge sig"| Desktop
+  Desktop -->|"5. Mutual match: trusted certifier + exact Origin/key"| Grant["Verified App Trust Tier & Capabilities"]
+```
+
+## Reference implementations
+
+| Component | Source in `HANDCASH-DESKTOP` |
+| --- | --- |
+| Trust-root signing & offline verification script | `scripts/sign-handcash-trust.mjs` |
+| Service directory verification, rotation, revocation & BRC-211 manifests | `native-desktop/crates/handcash-app/src/service_directory.rs` |
+| `AppIdentityCertificate` & `/appAuthChallenge` verification | `native-desktop/crates/handcash-app/src/app_identity_auth.rs` |
+
+## Pinned root keys and signature schemes
+
+HandCash Desktop pins two compressed secp256k1 root public keys in `HANDCASH_PINNED_ROOT_KEYS` (`service_directory.rs`):
+
+| Constant | Public key | Role |
+| --- | --- | --- |
+| `HANDCASH_SERVICE_ROOT_KEY` | `03e89e3d48736fb60577fb7f19f5d7e78317cb5dad64ba5148bf4bff9938b409e1` | Primary HandCash root authority (dedicated 6th derived Vault Account) |
+| `LEGACY_HANDCASH_CERTIFIER_KEY` | `027bf8f661e41618907329e78a0460ffe4a9b3c59dbc9fda49ccb4e08317b7de55` | Pinned HandCash handle certifier key |
+
+Signatures on both `/.well-known/handcash-service.json` and `AppIdentityCertificate` are verified by `verify_trust_root_or_compact_sig` (`service_directory.rs`) and `verifyTrustRootSignature` (`scripts/sign-handcash-trust.mjs`). Two formats are accepted over `SHA-256(UTF-8(preimage))`:
+
+- **BRC-3 DER ECDSA (production default):** Produced through a running HandCash Desktop local BRC-100 bridge (`createSignature`) with `protocolID: [2, 'handcash trust root']`, `keyID: '1'`, and `counterparty: 'anyone'`. No raw private key ever leaves HandCash Desktop. Verifiers derive the signing key using `KeyDeriver(anyone).derivePublicKey([2, 'handcash trust root'], '1', signerPubKeyHex, false)`.
+- **Raw 64-byte compact ECDSA (or direct DER ECDSA):** Verified directly against `signerPubKeyHex` for offline tooling and unit tests.
+
+## Signed service directory (`/.well-known/handcash-service.json`)
+
+The signed service directory lets HandCash migrate service domains, delegate app certifiers, revoke compromised app certificates, and schedule root-key rotation without breaking existing Desktop installs.
+
+### Delivery and refresh
+
+- **Well-known endpoint:** `GET /.well-known/handcash-service.json` (max 32 KiB) fetched from the cached primary/fallback URLs and known HandCash origins (`https://handcash.io/services`, `https://brc-cloud.bcryderman.workers.dev`, and `https://brc-cloud.handcash.io`).
+- **Services overlay default:** `DEFAULT_SERVICES_OVERLAY_URL` defaults to `https://handcash.io/services` (`HANDCASH_SERVICES_PROXY_URL`).
+- **Opportunistic response header:** Backup responses may also carry `X-HandCash-Service-Directory` (base64url-encoded or raw JSON), ingested through `try_ingest_service_directory_header`.
+- **Scope of redirection:** `resolve_history_backup_url` redirects only HandCash-owned backup URLs to the verified `historyBackup.baseUrl`; custom user-configured backup hosts are never overridden.
+
+### Schema (`v: 1`)
+
+```json
+{
+  "v": 1,
+  "seq": 1,
+  "updatedAt": "2026-12-22T00:00:00.000Z",
+  "expiresAt": "2027-12-22T00:00:00.000Z",
+  "services": {
+    "historyBackup": {
+      "serviceId": "handcash-brc39-backup",
+      "identityKey": "03e89e3d48736fb60577fb7f19f5d7e78317cb5dad64ba5148bf4bff9938b409e1",
+      "baseUrl": "https://brc-cloud.handcash.io",
+      "fallbackUrls": ["https://brc-cloud.bcryderman.workers.dev"]
+    }
+  },
+  "appCertifiers": [
+    "027bf8f661e41618907329e78a0460ffe4a9b3c59dbc9fda49ccb4e08317b7de55"
+  ],
+  "revokedAppCertSerials": [],
+  "keyRotation": {
+    "nextRootKey": "02...",
+    "effectiveAt": "2027-01-01T00:00:00.000Z"
+  },
+  "signer": "03e89e3d48736fb60577fb7f19f5d7e78317cb5dad64ba5148bf4bff9938b409e1",
+  "signature": "3045..."
+}
+```
+
+### Canonical preimage
+
+Both `serviceDirectoryPreimage` (`scripts/sign-handcash-trust.mjs`) and `service_directory_preimage` (`service_directory.rs`) serialize the signed fields as a compact JSON array with lowercase hex keys:
+
+```json
+[
+  "HandCash-service-directory-v1",
+  1,
+  1,
+  "2026-12-22T00:00:00.000Z",
+  "2027-12-22T00:00:00.000Z",
+  {
+    "historyBackup": {
+      "serviceId": "handcash-brc39-backup",
+      "identityKey": "<lowercase-pubkey>",
+      "baseUrl": "https://brc-cloud.handcash.io",
+      "fallbackUrls": ["https://brc-cloud.bcryderman.workers.dev"]
+    }
+  },
+  ["<lowercase-certifier-pubkeys>"],
+  ["<revoked-serials>"],
+  {"nextRootKey": "<lowercase-pubkey>", "effectiveAt": "..."},
+  "<lowercase-signer>"
+]
+```
+
+When `expiresAt` is omitted, the 5th element is `""`. When `keyRotation` is omitted, the 9th element is `null`.
+
+### Verification rules (`verify_service_directory`)
+
+HandCash Desktop rejects a directory if any check fails:
+
+| Check | Error code | Rule |
+| --- | --- | --- |
+| Structure & limits | `malformed` | `v === 1`, `seq >= 1`, valid RFC-3339 `updatedAt`, `serviceId === "handcash-brc39-backup"`, valid 66-hex compressed secp256k1 keys, at most 8 `fallbackUrls`, 16 `appCertifiers`, and 256 `revokedAppCertSerials`. |
+| Strict HTTPS URLs | `invalid-url` | `baseUrl` and every fallback URL must be `https://` with no username, password, query string, or fragment. |
+| Expiry | `expired` | If `expiresAt` is set and `now >= expiresAt`. |
+| Anti-rollback | `rollback` | `doc.seq` must be greater than or equal to the cached `seq`. |
+| Trusted signer | `untrusted-signer` | `doc.signer` must be in `active_trusted_roots` (pinned roots plus `keyRotation.nextRootKey` once `effectiveAt <= now`). |
+| Signature | `bad-signature` | Signature must verify over the canonical preimage under `doc.signer`. |
+
+## First-party `AppIdentityCertificate`
+
+An `AppIdentityCertificate` cryptographically binds an application's public key (`appKey`) to its display name, exact web origins, and optional first-party capabilities.
+
+### Schema (`v: 1`)
+
+```json
+{
+  "v": 1,
+  "appKey": "02...",
+  "name": "HandCash",
+  "origins": ["https://handcash.io"],
+  "capabilities": ["handle-claim"],
+  "issuedAt": 1766361600000,
+  "expiresAt": 1797897600000,
+  "serialNumber": "hc-20261222-a1b2c3d4",
+  "certifier": "03e89e3d48736fb60577fb7f19f5d7e78317cb5dad64ba5148bf4bff9938b409e1",
+  "signature": "3045..."
+}
+```
+
+### Canonical preimage
+
+Both `appCertPreimage` (`scripts/sign-handcash-trust.mjs`) and `app_cert_preimage` (`app_identity_auth.rs`) serialize:
+
+```json
+[
+  "HandCash-app-cert-v1",
+  1,
+  "<lowercase-appKey>",
+  "HandCash",
+  ["https://handcash.io"],
+  ["handle-claim"],
+  1766361600000,
+  1797897600000,
+  "hc-20261222-a1b2c3d4",
+  "<lowercase-certifier>"
+]
+```
+
+### Two authentication paths on the local bridge
+
+| Path | Who uses it | Headers / endpoints | Bidirectional check |
+| --- | --- | --- | --- |
+| **Path A: Origin-bound cert** | Web apps in a browser | `X-HandCash-App-Cert` (base64url or raw JSON, max 16 KiB) + browser `Origin` | Verifies certificate signature against trusted certifiers (or self-signed `certifier === appKey`), checks revocation and validity window (5-minute clock skew), and **requires** `Origin` to match an exact entry in `cert.origins`. Wildcards (`*`) are rejected (`wildcard-origin-forbidden`). |
+| **Path B: Live challenge handshake** | Native apps, CLIs, or web apps proving live key possession | `POST /appAuthChallenge` -> `POST /appAuthVerify` -> `X-HandCash-App-Session` (12-hour TTL), or per-request `X-HandCash-App-Key`, `X-HandCash-App-Challenge`, `X-HandCash-App-Signature` | Client signs `Json(["HandCash-app-auth-v1", challenge, normalizedOrigin, appKey])` over a 2-minute single-use challenge. If a certificate is also supplied, `cert.appKey` must match the authenticated `appKey` (`key-mismatch`), and if a browser `Origin` is present with non-empty `cert.origins`, it must match. |
+
+### Resulting trust tiers (`AppTrustTier`)
+
+| Tier | Label | Condition | First-party capabilities |
+| --- | --- | --- | --- |
+| `handcash-first-party` | Verified HandCash app | `certifier` is a pinned root or delegated `appCertifiers` key from the verified service directory (or the live handshake `appKey` itself is a trusted certifier) | Grants listed subset of `migration`, `handle-claim`, `tx-bounce`, `ops-admin` |
+| `certified-app` | Creator-certified app | Self-signed certificate (`certifier === appKey`) | None |
+| `session-bound` | Key-authenticated app (TOFU) | Live challenge handshake without a certificate | None |
+
+Any certificate whose `serialNumber` appears in `revokedAppCertSerials` from the latest verified service directory is rejected with `revoked`.
+
+## Signing and verifying with `sign-handcash-trust.mjs`
+
+Operators sign trust-root artifacts using `HANDCASH-DESKTOP/scripts/sign-handcash-trust.mjs` (or the native `handcash trust` CLI) against a running HandCash Desktop switched to the pinned root Vault Account. Every signature prompt is approved interactively in HandCash Desktop, and the script self-verifies the result with `@bsv/sdk` `ProtoWallet('anyone').verifySignature`:
+
+```bash
+# 1. Confirm active HandCash Desktop account matches the pinned root key
+node scripts/sign-handcash-trust.mjs whoami
+
+# 2. Sign /.well-known/handcash-service.json and print X-HandCash-Service-Directory
+node scripts/sign-handcash-trust.mjs directory \
+  --seq 1 \
+  --backup-url https://brc-cloud.handcash.io \
+  --fallback-url https://brc-cloud.bcryderman.workers.dev \
+  --app-certifier 027bf8f661e41618907329e78a0460ffe4a9b3c59dbc9fda49ccb4e08317b7de55 \
+  --header \
+  --out handcash-service.json
+
+# 3. Sign a first-party AppIdentityCertificate and emit the X-HandCash-App-Cert header
+node scripts/sign-handcash-trust.mjs app-cert \
+  --app-key 02... \
+  --name HandCash \
+  --origin https://handcash.io \
+  --capability handle-claim \
+  --header-only
+
+# 4. Verify any signed service directory or app certificate offline
+node scripts/sign-handcash-trust.mjs verify handcash-service.json
+```
+
+<Tip>
+The same commands are available in the native CLI as `handcash trust whoami`, `handcash trust sign-directory`, `handcash trust sign-app-cert`, and `handcash trust verify`.
+</Tip>
+
+## Related: BRC-211 reachability manifests
+
+`service_directory.rs` also verifies **BRC-211 signed reachability manifests** (`BASE64URL_NOPAD(payload).DER_SIG_HEX` over `bsv-reachability-v1 || 0x00 || canonical(P)`) for HandCash wallet storage and other identity-keyed services. Like the service directory, connections pin the target `storageIdentityKey` and fail closed on mismatch rather than trusting a hostname alone.
+
+## Next steps
+
+- [Wallet identity proof](/brc-wallet/identity-proof)
+- [Permissions and scopes](/brc-wallet/permissions)
+- [Signing and encryption](/brc-wallet/signing)
+- [Local bridge](/brc-wallet/local-bridge)
